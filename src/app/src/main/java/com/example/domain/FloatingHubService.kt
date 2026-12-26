@@ -507,7 +507,8 @@ object UnifiedFloatingHubController {
         attachContext(context)
         applyActiveTripsInternal(trips)
         if (incomingOffer != null) {
-            showOfferInternal(incomingOffer, offerSeconds, testPreview = false)
+            // Los tests deben aislarse de supresiones persistentes creadas por otros casos.
+            showOfferInternal(incomingOffer, offerSeconds, testPreview = true)
         }
         return currentSnapshotForTest()
     }

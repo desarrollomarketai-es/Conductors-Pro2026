@@ -40,6 +40,8 @@ class BonusModeTest {
     fun testBonusModeIneligibleWhenOverMaxDuration() {
         val config = DriverConfig(
             bonusModeEnabled = true,
+            filterPassengerRatingEnabled = false,
+            filterPassengerTripsEnabled = false,
             maxBonusDurationMinutes = 10,
             targetHourlyRate = 20000.0,
             targetRatePerKm = 1000.0

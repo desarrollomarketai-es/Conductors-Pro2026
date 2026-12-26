@@ -248,8 +248,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun resumeRouteRecordingIfNeeded() {
         if (!prefs.getGpsRecordingEnabled()) return
-        val currentTrips = loadedTrips.value ?: return
-        com.example.domain.TripLocationTrackingService.sync(getApplication(), currentTrips)
+        // MainActivity puede volver antes de la primera emisión de Room.
+        // Esperar esa emisión real evita perder la resincronización al reabrir.
+        viewModelScope.launch {
+            val currentTrips = loadedTrips.value ?: loadedTrips.filterNotNull().first()
+            if (prefs.getGpsRecordingEnabled()) {
+                com.example.domain.TripLocationTrackingService.sync(getApplication(), currentTrips)
+            }
+        }
     }
 
     override fun onCleared() {
