@@ -144,8 +144,8 @@ class OfferRejectionDetectorTest {
         deduplicator.markRejected(offer, t0 + 100)
         assertTrue(deduplicator.isDuplicateOffer(offer.copy(id = "reintento"), t0 + 200))
         assertFalse(deduplicator.isDuplicateOffer(offer.copy(grossFare = 4_900.0), t0 + 200))
-        // Pasada la ventana de supresión, puede volver a evaluarse.
-        assertFalse(deduplicator.isDuplicateOffer(offer.copy(id = "otra-vez"), t0 + 100 + 61_000))
+        // La identidad de la oferta rechazada permanece bloqueada sin ventana temporal.
+        assertTrue(deduplicator.isDuplicateOffer(offer.copy(id = "otra-vez"), t0 + 100 + 61_000))
     }
 
     @Test
