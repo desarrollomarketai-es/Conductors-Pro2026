@@ -1124,8 +1124,9 @@ class HubEngine private constructor(context: Context) {
                 .filter { row ->
                     val state = OfferState.normalize(row.offerState.ifBlank { row.state }, OfferState.DETECTADA)
                     val age = now - row.timestamp
-                    if (state == OfferState.DETECTADA) age in 0..currentOfferTtlMs
-                    else age in 0..(24L * 60L * 60L * 1_000L)
+                    // Solo las ofertas pendientes vencen por TTL. Los estados terminales
+                    // se conservan como firmas históricas para deduplicar sin ventana temporal.
+                    state != OfferState.DETECTADA || age in 0..currentOfferTtlMs
                 }
                 .mapNotNull { it.toHubOffer() }
                 .toList()
