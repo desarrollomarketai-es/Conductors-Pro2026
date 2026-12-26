@@ -38,8 +38,30 @@ jobs:
       - name: Run unit tests
         run: |
           export PATH="$JAVA_HOME/bin:$PATH"
-          bash ./gradlew --no-daemon testDebugUnitTest
+          if ! bash ./gradlew --no-daemon testDebugUnitTest; then
+            echo "::group::JUnit XML reports"
+            find app/build/test-results/testDebugUnitTest -maxdepth 1 -type f -name '*.xml' -print -exec cat {} \;
+            echo "::endgroup::"
+            exit 1
+          fi
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conductores-pro-unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Assemble debug APK
         run: |
           export PATH="$JAVA_HOME/bin:$PATH"
           bash ./gradlew --no-daemon assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: conductores-pro-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

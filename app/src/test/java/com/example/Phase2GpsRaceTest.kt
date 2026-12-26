@@ -6,6 +6,7 @@ import android.content.Context
 import android.location.Location
 import android.location.LocationManager
 import android.os.Looper
+import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesManager
@@ -40,10 +41,12 @@ class Phase2GpsRaceTest {
     private lateinit var context: Application
     private lateinit var db: AppDatabase
     private lateinit var prefs: PreferencesManager
+    private lateinit var viewModelStore: ViewModelStore
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        viewModelStore = ViewModelStore()
         context.getSharedPreferences("driver_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         TripLocationTrackingService.stop(context)
         prefs = PreferencesManager.getInstance(context)
@@ -57,12 +60,21 @@ class Phase2GpsRaceTest {
 
     @After
     fun tearDown() {
+        // Cada test crea ViewModels con collectors Eagerly; cancelarlos evita que
+        // una instancia anterior siga sincronizando el servicio en el test siguiente.
+        viewModelStore.clear()
         TripLocationTrackingService.stop(context)
         prefs.setGpsRecordingEnabled(false)
         prefs.setGpsTrackingPaused(false)
         runBlocking(Dispatchers.IO) { db.clearAllTables() }
         TripLocationTrackingState.reset(TripLocationStatus.STOPPED)
         drainApplicationServiceQueues()
+    }
+
+    private fun createViewModel(): AppViewModel {
+        return AppViewModel(context).also { viewModel ->
+            viewModelStore.put("Phase2GpsRaceTest", viewModel)
+        }
     }
 
     private fun drainApplicationServiceQueues() {
@@ -117,7 +129,7 @@ class Phase2GpsRaceTest {
         )
         drainApplicationServiceQueues()
 
-        val viewModel = AppViewModel(context)
+        val viewModel = createViewModel()
         // Simula MainActivity.onStart() antes de que Room emita la primera lista real.
         viewModel.resumeRouteRecordingIfNeeded()
 
