@@ -210,41 +210,6 @@ fun ActiveTripMiniHub(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (canonicalState == OfferState.ACTIVO) {
-                    Button(
-                        onClick = {
-                            viewModel.transitionTrip(
-                                trip = selectedTrip,
-                                toState = OfferState.EN_CURSO.name,
-                                note = "Viaje iniciado desde Mini HUB"
-                            ) { result ->
-                                result.onSuccess {
-                                    Toast.makeText(context, "Viaje iniciado", Toast.LENGTH_SHORT).show()
-                                }.onFailure {
-                                    Toast.makeText(context, it.message ?: "No se pudo iniciar", Toast.LENGTH_LONG).show()
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .testTag("mini_hub_start_trip")
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.White)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "INICIAR VIAJE",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
                 Button(
                     onClick = { showFinish = true },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
