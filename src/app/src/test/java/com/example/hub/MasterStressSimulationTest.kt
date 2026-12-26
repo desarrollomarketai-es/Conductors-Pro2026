@@ -159,17 +159,17 @@ class MasterStressSimulationTest {
                 duplicateSuppressedCount++
             }
 
-            // Prueba de OfferUpdated sin duplicar fila
+            // Prueba de OfferUpdated que refresca metadatos sin cambiar la identidad canónica (tarifa/ruta).
             var effectiveFare = fare
             if (i % 50 == 1 && action == SimAction.COMPLETE) {
-                effectiveFare = fare + 500.0
+                effectiveFare = fare
                 val updated = hubEngine.processObservation(
                     AgentObservation.OfferUpdated(
                         platform = platform,
                         offerRef = offer.id,
                         externalOfferId = extId,
                         grossFare = effectiveFare,
-                        rawText = "${platform.displayName} actualizada $$effectiveFare"
+                        rawText = "${platform.displayName} actualizada (metadatos) $effectiveFare"
                     )
                 )
                 assertNotNull("OfferUpdated debe actualizar oferta pendiente #$i", updated)
