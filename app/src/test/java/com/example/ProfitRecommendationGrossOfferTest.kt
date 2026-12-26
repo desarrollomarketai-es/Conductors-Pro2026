@@ -11,7 +11,7 @@ class ProfitRecommendationGrossOfferTest {
     fun recommendationUsesGrossOfferRatesEvenWhenOperatingCostsAreHigh() {
         val config = DriverConfig(
             fuelType = "NAFTA",
-            naftaPricePerLiter = 10_000.0,
+            naftaPricePerLiter = 20_000.0,
             naftaConsumptionPer100Km = 8.5,
             maintenanceCostPerKm = 100.0,
             taxPercent = 0.0,
