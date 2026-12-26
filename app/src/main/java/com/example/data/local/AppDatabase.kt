@@ -932,16 +932,16 @@ abstract class AppDatabase : RoomDatabase() {
                     """
                     CREATE TABLE IF NOT EXISTS trip_incidents (
                         id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                        tripId INTEGER NOT NULL DEFAULT 0,
-                        platform TEXT NOT NULL DEFAULT 'UBER',
-                        category TEXT NOT NULL DEFAULT 'TARIFA',
-                        title TEXT NOT NULL DEFAULT '',
-                        description TEXT NOT NULL DEFAULT '',
-                        photoPathsRaw TEXT NOT NULL DEFAULT '',
-                        status TEXT NOT NULL DEFAULT 'ABIERTO',
-                        createdAt INTEGER NOT NULL DEFAULT 0,
-                        updatedAt INTEGER NOT NULL DEFAULT 0,
-                        exportedAt INTEGER NOT NULL DEFAULT 0
+                        tripId INTEGER NOT NULL,
+                        platform TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        photoPathsRaw TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        exportedAt INTEGER NOT NULL
                     )
                     """.trimIndent()
                 )
