@@ -75,14 +75,15 @@ class Phase2GpsRaceTest {
         }
     }
 
-    private fun waitUntil(timeoutMs: Long = 5_000L, predicate: () -> Boolean) {
+    private fun waitUntil(timeoutMs: Long = 5_000L, predicate: () -> Boolean): Boolean {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < deadline) {
             shadowOf(Looper.getMainLooper()).idle()
-            if (predicate()) return
+            if (predicate()) return true
             Thread.sleep(25L)
         }
         shadowOf(Looper.getMainLooper()).idle()
+        return predicate()
     }
 
     @Test
@@ -168,10 +169,17 @@ class Phase2GpsRaceTest {
         // Antes de que Room responda, no se asume lista vacía.
         assertEquals(TripLocationStatus.PAUSED, TripLocationTrackingState.state.value.status)
 
-        waitUntil {
-            TripLocationTrackingState.state.value.status == TripLocationStatus.WAITING_TRIP &&
-                !prefs.isGpsTrackingPaused()
-        }
+        assertTrue(
+            "Room no completó la transición a WAITING_TRIP. " +
+                "snapshot=${TripLocationTrackingState.state.value}, " +
+                "gpsPaused=${prefs.isGpsTrackingPaused()}, " +
+                "startedService=${shadowOf(context).peekNextStartedService()}, " +
+                "stoppedService=${shadowOf(context).peekNextStoppedService()}",
+            waitUntil {
+                TripLocationTrackingState.state.value.status == TripLocationStatus.WAITING_TRIP &&
+                    !prefs.isGpsTrackingPaused()
+            }
+        )
 
         assertEquals(TripLocationStatus.WAITING_TRIP, TripLocationTrackingState.state.value.status)
         assertFalse(
