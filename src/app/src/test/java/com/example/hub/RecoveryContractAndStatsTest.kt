@@ -38,8 +38,8 @@ class RecoveryContractAndStatsTest {
         val sameExtNoAddress = first.copy(id = "o3", origin = "", destination = "", grossFare = 5100.0)
 
         assertFalse(dedup.isDuplicateOffer(first, t0))
-        assertFalse("Distinto externalOfferId no debe colisionar aunque coincidan ruta y tarifa", dedup.isDuplicateOffer(distinctSameRoute, t0 + 10L))
-        assertTrue("Mismo externalOfferId debe deduplicarse incluso sin direcciones", dedup.isDuplicateOffer(sameExtNoAddress, t0 + 20L))
+        assertTrue("La misma plataforma, tarifa y ruta se deduplican aunque cambie externalOfferId", dedup.isDuplicateOffer(distinctSameRoute, t0 + 10L))
+        assertFalse("Un ID externo repetido no reemplaza la identidad canónica cuando faltan direcciones y cambia la tarifa", dedup.isDuplicateOffer(sameExtNoAddress, t0 + 20L))
 
         // Rechazo usa stateUpdatedAt al sembrar tras reinicio
         val rejected = first.copy(state = OfferState.RECHAZADA, detectedAt = t0 - 120_000L, stateUpdatedAt = t0)
