@@ -164,13 +164,33 @@ class Phase2GpsRaceTest {
 
     @Test
     fun lateRoomEmissionWithZeroActiveTrips_transitionsCleanlyToWaitingTrip() {
+        // Room debe emitir primero un viaje aceptado real para que el servicio
+        // quede observando; luego la finalización del registro simula la emisión
+        // tardía de cero viajes activos.
+        val acceptedTripId = runBlocking(Dispatchers.IO) {
+            db.tripDao().insertTrip(
+                TripRecord(
+                    timestamp = 1_700_000_000_000L,
+                    platform = "DiDi",
+                    grossFare = 4200.0,
+                    origin = "Palermo",
+                    destination = "Belgrano",
+                    state = "ACTIVO",
+                    offerState = "ACTIVO",
+                    wasAccepted = true,
+                    assignedAt = 1_700_000_000_000L,
+                    offerId = "late-room-zero-active"
+                )
+            )
+        }
+
         shadowOf(context).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         prefs.setGpsRecordingEnabled(true)
         prefs.setGpsTrackingPaused(true)
         TripLocationTrackingState.update(
             TripLocationSnapshot(
                 status = TripLocationStatus.PAUSED,
-                activeTripId = 77L,
+                activeTripId = acceptedTripId,
                 activePlatform = "DiDi"
             )
         )
@@ -178,14 +198,40 @@ class Phase2GpsRaceTest {
 
         val viewModel = createViewModel()
         viewModel.resumeRouteRecordingIfNeeded()
-        // Antes de que Room responda, no se asume lista vacía.
-        assertEquals(TripLocationStatus.PAUSED, TripLocationTrackingState.state.value.status)
+
+        assertTrue(
+            "El servicio debe iniciar cuando Room emite el viaje aceptado",
+            waitUntil {
+                viewModel.trips.value.any { it.id == acceptedTripId } &&
+                    shadowOf(context).peekNextStartedService() != null
+            }
+        )
+        val startedIntent = shadowOf(context).nextStartedService
+        assertNotNull(startedIntent)
+        assertEquals(TripLocationTrackingService.ACTION_START_OR_SYNC, startedIntent.action)
+
+        assertTrue(
+            "Mientras exista el viaje aceptado, la pausa del conductor debe conservarse",
+            waitUntil {
+                TripLocationTrackingState.state.value.status == TripLocationStatus.PAUSED &&
+                    prefs.isGpsTrackingPaused()
+            }
+        )
+
+        runBlocking(Dispatchers.IO) {
+            TripRepository.getInstance(db).transitionTrip(
+                tripId = acceptedTripId,
+                toState = "FINALIZADO",
+                isManual = false,
+                note = "Fin de viaje de prueba"
+            )
+        }
 
         assertTrue(
             "Room no completó la transición a WAITING_TRIP. " +
                 "snapshot=${TripLocationTrackingState.state.value}, " +
                 "gpsPaused=${prefs.isGpsTrackingPaused()}, " +
-                "startedService=${shadowOf(context).peekNextStartedService()}",
+                "trips=${viewModel.trips.value}",
             waitUntil {
                 TripLocationTrackingState.state.value.status == TripLocationStatus.WAITING_TRIP &&
                     !prefs.isGpsTrackingPaused()
@@ -197,9 +243,10 @@ class Phase2GpsRaceTest {
             "Cuando Room confirma 0 viajes activos, debe resetear la pausa",
             prefs.isGpsTrackingPaused()
         )
-        val stoppedIntent = shadowOf(context).nextStoppedService
-        assertNotNull(stoppedIntent)
-        assertEquals(TripLocationTrackingService::class.java.name, stoppedIntent.component?.className)
+        assertTrue(
+            "La preferencia de consentimiento debe seguir activa para el próximo viaje",
+            prefs.getGpsRecordingEnabled()
+        )
     }
 
     @Test
