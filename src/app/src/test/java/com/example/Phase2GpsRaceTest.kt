@@ -176,7 +176,7 @@ class Phase2GpsRaceTest {
         )
         drainApplicationServiceQueues()
 
-        val viewModel = AppViewModel(context)
+        val viewModel = createViewModel()
         viewModel.resumeRouteRecordingIfNeeded()
         // Antes de que Room responda, no se asume lista vacía.
         assertEquals(TripLocationStatus.PAUSED, TripLocationTrackingState.state.value.status)
@@ -222,7 +222,7 @@ class Phase2GpsRaceTest {
         prefs.setGpsRecordingEnabled(false)
         drainApplicationServiceQueues()
 
-        val viewModel = AppViewModel(context)
+        val viewModel = createViewModel()
         viewModel.setGpsRecordingEnabled(true)
         // Mientras Room aún no emitió, no debe caer en WAITING_TRIP ni llamar stopService.
         assertFalse(TripLocationTrackingState.state.value.status == TripLocationStatus.WAITING_TRIP)
@@ -278,7 +278,7 @@ class Phase2GpsRaceTest {
         prefs.setGpsRecordingEnabled(true)
         drainApplicationServiceQueues()
 
-        AppViewModel(context)
+        createViewModel()
         waitUntil { shadowOf(context).peekNextStartedService() != null }
         val firstStart = shadowOf(context).nextStartedService
         assertEquals(TripLocationTrackingService.ACTION_START_OR_SYNC, firstStart.action)
