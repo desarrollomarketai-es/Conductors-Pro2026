@@ -50,35 +50,17 @@ class OfferDeduplicator(
             return true
         }
 
-        val extKey = externalIdKey(candidate)
-        if (extKey != null) {
-            val isExtDup = seenExternalIds.contains(extKey)
-            if (!isExtDup) {
-                seenExternalIds.add(extKey)
-                if (seenExternalIds.size > maxSignatures) {
-                    val oldestExt = seenExternalIds.iterator().next()
-                    seenExternalIds.remove(oldestExt)
-                }
-                signatureOf(candidate)?.let { sig ->
-                    if (seenSignatures.add(sig) && seenSignatures.size > maxSignatures) {
-                        val oldest = seenSignatures.iterator().next()
-                        seenSignatures.remove(oldest)
-                    }
-                }
-            }
-            return isExtDup
-        }
-
+        // La identidad funcional de una oferta es siempre plataforma + importe exacto
+        // en centavos + origen + destino. El ID externo nunca sustituye esta firma:
+        // puede cambiar entre capturas o permanecer igual cuando cambia la tarifa.
         val sig = signatureOf(candidate) ?: return false
+        val isDup = !seenSignatures.add(sig)
 
-        val isDup = seenSignatures.contains(sig)
-        if (!isDup) {
-            seenSignatures.add(sig)
-            if (seenSignatures.size > maxSignatures) {
-                val oldest = seenSignatures.iterator().next()
-                seenSignatures.remove(oldest)
-            }
+        externalIdKey(candidate)?.let { extKey ->
+            seenExternalIds.add(extKey)
         }
+        // No se expulsan firmas antiguas por cantidad ni por tiempo: la regla de
+        // deduplicación no tiene ventana temporal.
         return isDup
     }
 
@@ -86,7 +68,8 @@ class OfferDeduplicator(
     fun markRejected(offer: HubOffer, now: Long = System.currentTimeMillis()) {
         val sig = signatureOf(offer)
         if (sig != null) {
-            seenSignatures.remove(sig)
+            // Una oferta rechazada sigue siendo la misma oferta: no liberar su firma.
+            seenSignatures.add(sig)
         }
         val extKey = externalIdKey(offer)
         if (extKey != null) {
@@ -112,7 +95,6 @@ class OfferDeduplicator(
         return existingTrips.any { prev ->
             prev.platform == candidatePlatform &&
                 round(prev.acceptedGrossFare * 100.0).toLong() == candidateCents &&
-                abs(prev.acceptedAt - candidateTimestamp) <= tripWindowMs &&
                 addressesCompatible(prev.origin, candidateOrigin) &&
                 addressesCompatible(prev.destination, candidateDest)
         }
@@ -125,34 +107,23 @@ class OfferDeduplicator(
             val eventTs = maxOf(candidate.detectedAt, candidate.stateUpdatedAt)
             val age = now - eventTs
             if (candidate.state == OfferState.RECHAZADA || candidate.state == OfferState.EXPIRADA) {
-                if (age <= rejectionWindowMs) {
-                    val already = rejectedEntries.any { sameOffer(it.offer, candidate) }
-                    if (!already) {
-                        rejectedEntries.add(
-                            RejectedEntry(
-                                offer = candidate,
-                                rejectedAt = eventTs,
-                                lastScreenSeenAt = eventTs
-                            )
+                signatureOf(candidate)?.let { seenSignatures.add(it) }
+                val already = rejectedEntries.any { sameOffer(it.offer, candidate) }
+                if (!already) {
+                    rejectedEntries.add(
+                        RejectedEntry(
+                            offer = candidate,
+                            rejectedAt = eventTs,
+                            lastScreenSeenAt = eventTs
                         )
-                    }
+                    )
                 }
             } else {
-                val extKey = externalIdKey(candidate)
-                if (extKey != null) {
-                    seenExternalIds.add(extKey)
-                    if (seenExternalIds.size > maxSignatures) {
-                        val oldestExt = seenExternalIds.iterator().next()
-                        seenExternalIds.remove(oldestExt)
-                    }
-                }
+                externalIdKey(candidate)?.let { seenExternalIds.add(it) }
                 val sig = signatureOf(candidate)
                 if (sig != null) {
                     seenSignatures.add(sig)
-                    if (seenSignatures.size > maxSignatures) {
-                        val oldest = seenSignatures.iterator().next()
-                        seenSignatures.remove(oldest)
-                    }
+                    // Retención sin ventana temporal ni expulsión por capacidad.
                 }
             }
         }
