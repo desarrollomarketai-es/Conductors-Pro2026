@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Conductores pro</string>
+    <string name="accessibility_service_desc">Servicio de lectura en segundo plano para analizar ofertas de viajes en Uber, DiDi y Cabify y calcular su rentabilidad neta automáticamente.</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Conductores pro",
+  "description": "Calculadora de rentabilidad, filtros de seguridad y asistente flotante de viajes para Uber, DiDi, Cabify y aRemo. Desarrollado por MarketAi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

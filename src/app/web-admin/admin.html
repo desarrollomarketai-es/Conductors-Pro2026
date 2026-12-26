@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración - Conductores Pro</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="admin.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+</head>
+<body class="admin-body">
+
+    <!-- Admin Header -->
+    <header class="admin-header">
+        <div class="container admin-nav">
+            <div class="logo">
+                <span>👑</span>
+                <span>Conductores Pro <strong>Admin Portal</strong></span>
+            </div>
+            <div class="admin-actions">
+                <a href="index.html" class="btn btn-secondary">🌐 Ver Página Pública</a>
+                <button id="btn-export" class="btn btn-secondary">💾 Exportar Datos</button>
+                <button id="btn-import" class="btn btn-secondary">📂 Importar</button>
+                <input type="file" id="file-import" style="display:none;" accept=".json">
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="container admin-content">
+
+        <!-- Stat KPIs -->
+        <section class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">TOTAL CONDUCTORES</div>
+                <div class="kpi-val" id="kpi-total">0</div>
+                <div class="kpi-sub">Usuarios registrados</div>
+            </div>
+            <div class="kpi-card highlight-green">
+                <div class="kpi-label">MEMBRESÍAS ACTIVAS</div>
+                <div class="kpi-val" id="kpi-active">0</div>
+                <div class="kpi-sub">Pagos al día</div>
+            </div>
+            <div class="kpi-card highlight-blue">
+                <div class="kpi-label">PRUEBAS DE 7 DÍAS</div>
+                <div class="kpi-val" id="kpi-trial">0</div>
+                <div class="kpi-sub">En período de prueba</div>
+            </div>
+            <div class="kpi-card highlight-red">
+                <div class="kpi-label">SUSCRIPCIONES VENCIDAS</div>
+                <div class="kpi-val" id="kpi-expired">0</div>
+                <div class="kpi-sub">Pendientes de pago</div>
+            </div>
+            <div class="kpi-card highlight-amber">
+                <div class="kpi-label">FACTURACIÓN ESTIMADA</div>
+                <div class="kpi-val" id="kpi-revenue">$0</div>
+                <div class="kpi-sub">Este mes</div>
+            </div>
+        </section>
+
+        <!-- Action Bar: Add User & Search -->
+        <section class="admin-toolbar">
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="🔍 Buscar por nombre, teléfono o ID (ej: CP-8492)...">
+            </div>
+            <div class="filter-group">
+                <select id="filter-status">
+                    <option value="ALL">Todos los Estados</option>
+                    <option value="ACTIVE">Solo Activos</option>
+                    <option value="TRIAL">En Prueba Gratuita</option>
+                    <option value="EXPIRED">Vencidos (Para Cobrar)</option>
+                </select>
+                <button id="btn-new-driver" class="btn btn-primary">➕ Registrar Nuevo Conductor</button>
+            </div>
+        </section>
+
+        <!-- Driver List Table -->
+        <section class="table-container">
+            <table class="driver-table">
+                <thead>
+                    <tr>
+                        <th>Conductor</th>
+                        <th>WhatsApp</th>
+                        <th>ID Conductor</th>
+                        <th>Estado</th>
+                        <th>Vencimiento</th>
+                        <th>Acciones Rápidas</th>
+                    </tr>
+                </thead>
+                <tbody id="driver-tbody">
+                    <!-- Populated dynamically via JS -->
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Keygen Generator Tool Modal / Card -->
+        <section class="keygen-section">
+            <div class="keygen-box">
+                <h3>⚡ Generador Instantáneo de Códigos de Activación</h3>
+                <p>Ingresa el ID del conductor que te transfirió para generar su código de activación único:</p>
+                <div class="keygen-inputs">
+                    <input type="text" id="manual-driver-id" placeholder="ID del Chofer (ej: CP-8492-X1)" uppercase>
+                    <select id="manual-plan-days">
+                        <option value="30">30 Días (Mensual)</option>
+                        <option value="90">90 Días (Trimestral)</option>
+                        <option value="365">365 Días (Anual)</option>
+                        <option value="-1">VIP Permanente</option>
+                    </select>
+                    <button id="btn-calc-code" class="btn btn-primary">Generar Código</button>
+                </div>
+                <div id="keygen-result" class="keygen-result" style="display: none;">
+                    <div>Código para el cliente: <strong id="generated-code-display"></strong></div>
+                    <div class="code-actions">
+                        <button id="btn-copy-code" class="btn btn-secondary">Copiar Código</button>
+                        <button id="btn-whatsapp-code" class="btn btn-whatsapp">💬 Enviar por WhatsApp</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal: Register / Edit Driver -->
+    <div id="driver-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h3 id="modal-title">Registrar Conductor</h3>
+            <form id="driver-form">
+                <input type="hidden" id="edit-driver-uuid">
+                
+                <div class="form-group">
+                    <label>Nombre y Apellido:</label>
+                    <input type="text" id="driver-name" required placeholder="Ej: Carlos Gómez">
+                </div>
+
+                <div class="form-group">
+                    <label>Teléfono WhatsApp (con código de área):</label>
+                    <input type="text" id="driver-phone" required placeholder="Ej: 5491122334455">
+                </div>
+
+                <div class="form-group">
+                    <label>ID de Conductor (de la app):</label>
+                    <input type="text" id="driver-id" required placeholder="Ej: CP-8492-M7">
+                </div>
+
+                <div class="form-group">
+                    <label>Ciudad / Aplicación:</label>
+                    <input type="text" id="driver-city" placeholder="Ej: Buenos Aires (Uber y DiDi)">
+                </div>
+
+                <div class="form-group">
+                    <label>Membresía / Estado Inicial:</label>
+                    <select id="driver-plan">
+                        <option value="TRIAL">Prueba de 7 Días (Gratis)</option>
+                        <option value="30">Suscripción 30 Días (Pagado)</option>
+                        <option value="90">Suscripción 90 Días (Pagado)</option>
+                        <option value="365">Suscripción 1 Año (Pagado)</option>
+                        <option value="VIP">Licencia Permanente VIP</option>
+                    </select>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" id="btn-close-modal" class="btn btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar Conductor</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="admin.js"></script>
+</body>
+</html>

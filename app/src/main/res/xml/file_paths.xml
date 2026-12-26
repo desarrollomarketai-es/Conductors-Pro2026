@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Reportes CSV: única ruta compartida además de las copias .cpbackup. -->
+    <cache-path name="shared_reports" path="reports/" />
+    <!-- Reportes de incidentes y evidencias preparadas para compartir. -->
+    <cache-path name="shared_incidents" path="incidents/" />
+    <files-path name="incident_photos" path="incident_photos/" />
+    <!-- Copias de seguridad creadas para compartir/transferir. -->
+    <cache-path name="shared_backups" path="backups/" />
+</paths>
