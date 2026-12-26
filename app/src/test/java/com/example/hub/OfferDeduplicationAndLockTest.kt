@@ -261,8 +261,21 @@ class OfferDeduplicationAndLockTest {
             grossFare = 9500.00
         )
         assertFalse(
+            "Un cambio de importe debe cambiar la identidad canónica aunque el ID externo sea igual",
+            dedup.areEquivalentOffers(first, fareChanged)
+        )
+        assertFalse(
             "Un cambio de importe debe generar una oferta nueva aunque el ID externo sea igual",
             dedup.isDuplicateOffer(fareChanged, now = t0 + 1_000L)
+        )
+
+        val routeChanged = first.copy(
+            id = "capture-c",
+            destination = "Palermo"
+        )
+        assertFalse(
+            "Un cambio de ruta debe cambiar la identidad aunque el ID externo sea igual",
+            dedup.areEquivalentOffers(first, routeChanged)
         )
     }
 
