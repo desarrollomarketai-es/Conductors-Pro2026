@@ -169,7 +169,8 @@ class Phase2GpsRaceTest {
         assertEquals(TripLocationStatus.PAUSED, TripLocationTrackingState.state.value.status)
 
         waitUntil {
-            TripLocationTrackingState.state.value.status == TripLocationStatus.WAITING_TRIP
+            TripLocationTrackingState.state.value.status == TripLocationStatus.WAITING_TRIP &&
+                !prefs.isGpsTrackingPaused()
         }
 
         assertEquals(TripLocationStatus.WAITING_TRIP, TripLocationTrackingState.state.value.status)
