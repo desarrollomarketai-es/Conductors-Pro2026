@@ -11,7 +11,7 @@ class ProfitRecommendationGrossOfferTest {
     fun recommendationUsesGrossOfferRatesEvenWhenOperatingCostsAreHigh() {
         val config = DriverConfig(
             fuelType = "NAFTA",
-            naftaPricePerLiter = 10_000.0,
+            naftaPricePerLiter = 20_000.0,
             naftaConsumptionPer100Km = 8.5,
             maintenanceCostPerKm = 100.0,
             taxPercent = 0.0,
@@ -54,4 +54,45 @@ class ProfitRecommendationGrossOfferTest {
         )
         assertEquals("UNPROFITABLE", trip.decision)
     }
+    @Test
+    fun enabledPassengerFiltersFlagMissingMetadataAsUnknown() {
+        val config = DriverConfig(
+            filterPassengerRatingEnabled = true,
+            minPassengerRating = 4.75,
+            filterPassengerTripsEnabled = true,
+            minPassengerTrips = 10
+        )
+        val trip = ProfitCalculator.calculate(
+            grossFare = 8_000.0,
+            distanceKm = 8.0,
+            durationMinutes = 30.0,
+            config = config,
+            passengerRating = null,
+            passengerTrips = null
+        )
+
+        assertTrue(trip.passengerFilterAlert.contains("No se pudo verificar la calificación"))
+        assertTrue(trip.passengerFilterAlert.contains("No se pudo verificar la cantidad de viajes"))
+        assertEquals("REJECT_PASSENGER", trip.decision)
+    }
+
+    @Test
+    fun disabledPassengerFiltersDoNotFlagMissingMetadata() {
+        val config = DriverConfig(
+            filterPassengerRatingEnabled = false,
+            filterPassengerTripsEnabled = false
+        )
+        val trip = ProfitCalculator.calculate(
+            grossFare = 8_000.0,
+            distanceKm = 8.0,
+            durationMinutes = 30.0,
+            config = config,
+            passengerRating = null,
+            passengerTrips = null
+        )
+
+        assertTrue(trip.passengerFilterAlert.isBlank())
+        assertTrue(trip.decision != "REJECT_PASSENGER")
+    }
+
 }
