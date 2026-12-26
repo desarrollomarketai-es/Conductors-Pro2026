@@ -5,7 +5,6 @@ import com.example.hub.model.HubOffer
 import com.example.hub.model.HubPlatform
 import com.example.hub.model.HubTrip
 import com.example.hub.model.OfferState
-import kotlin.math.abs
 import kotlin.math.round
 
 class OfferDeduplicator(
@@ -165,28 +164,10 @@ class OfferDeduplicator(
     }
 
     private fun sameOffer(prev: HubOffer, candidate: HubOffer): Boolean {
-        if (prev.platform != candidate.platform) return false
-
-        val prevExt = prev.externalOfferId?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
-        val candExt = candidate.externalOfferId?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
-        if (prevExt.isNotEmpty() && candExt.isNotEmpty()) {
-            return prevExt == candExt
-        }
-
-        val prevCents = round(prev.grossFare * 100.0).toLong()
-        val candidateCents = round(candidate.grossFare * 100.0).toLong()
-        if (prevCents != candidateCents) return false
-
-        val o1 = normalize(prev.origin)
-        val o2 = normalize(candidate.origin)
-        val d1 = normalize(prev.destination)
-        val d2 = normalize(candidate.destination)
-
-        if (o1.isEmpty() || o2.isEmpty() || d1.isEmpty() || d2.isEmpty()) {
-            return false
-        }
-
-        return o1 == o2 && d1 == d2
+        // Los identificadores externos son metadatos, no identidad de la oferta.
+        val previousSignature = signatureOf(prev) ?: return false
+        val candidateSignature = signatureOf(candidate) ?: return false
+        return previousSignature == candidateSignature
     }
 
     private fun addressesCompatible(a: String?, b: String?): Boolean {
