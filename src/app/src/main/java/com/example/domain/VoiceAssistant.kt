@@ -60,6 +60,7 @@ object VoiceAssistant : TextToSpeech.OnInitListener {
             Log.i(TAG, "TextToSpeech initialized successfully")
         } else {
             isInitialized = false
+            pendingText = null
             Log.e(TAG, "Failed to initialize TextToSpeech, status: $status")
         }
     }
@@ -153,74 +154,86 @@ object VoiceAssistant : TextToSpeech.OnInitListener {
 
     fun buildOfferSpeechText(trip: TripRecord, config: DriverConfig): String {
         val lang = config.language
-        val netAmount = trip.netProfit.toInt()
         val grossAmount = trip.grossFare.toInt()
-        val distance = trip.distanceKm
-        val kmText = if (distance % 1.0 == 0.0) "${distance.toInt()}" else String.format(Locale.getDefault(), "%.1f", distance)
-        val duration = trip.durationMinutes.toInt()
-        val platform = trip.platform
-        val platformPrefix = if (platform.isNotBlank()) "${platform.lowercase().replaceFirstChar { it.uppercase() }}. " else ""
+        val netAmount = trip.netProfit.toInt()
+        val distance = trip.distanceKm.coerceAtLeast(0.0)
+        val kmText = if (distance % 1.0 == 0.0) "${distance.toInt()}" else String.format(Locale.US, "%.1f", distance)
+        val duration = trip.durationMinutes.toInt().coerceAtLeast(0)
+        val grossPerKm = if (distance > 0.0) trip.grossFare / distance else 0.0
+        val grossPerHour = if (trip.durationMinutes > 0.0) trip.grossFare / (trip.durationMinutes / 60.0) else 0.0
+        val platformPrefix = trip.platform.takeIf { it.isNotBlank() }?.let { "${it.lowercase().replaceFirstChar { c -> c.uppercase() }}. " }.orEmpty()
         val currencyWord = spokenCurrencyUnit(config.currencyCode, lang)
 
+        val passengerDetails = buildList {
+            if (trip.passengerRating > 0.0) add("${String.format(Locale.US, "%.2f", trip.passengerRating)} estrellas")
+            else if (config.filterPassengerRatingEnabled) add("calificación del pasajero no disponible")
+            if (trip.passengerTrips >= 0) add("${trip.passengerTrips} viajes del pasajero")
+            else if (config.filterPassengerTripsEnabled) add("cantidad de viajes del pasajero no disponible")
+        }.joinToString(if (lang == "en") ". " else ". ")
+
+        val passengerWarnings = buildList {
+            if (config.filterPassengerRatingEnabled) {
+                if (trip.passengerRating <= 0.0) add("no se pudo verificar el mínimo de ${config.minPassengerRating} estrellas")
+                else if (trip.passengerRating < config.minPassengerRating) add("alerta: calificación inferior al mínimo de ${config.minPassengerRating} estrellas")
+            }
+            if (config.filterPassengerTripsEnabled) {
+                if (trip.passengerTrips < 0) add("no se pudo verificar el mínimo de ${config.minPassengerTrips} viajes")
+                else if (trip.passengerTrips < config.minPassengerTrips) add("alerta: pasajero con ${trip.passengerTrips} viajes, mínimo ${config.minPassengerTrips}")
+            }
+        }
+        // Los filtros ya se verbalizan con umbral y valor; la alerta persistida
+        // puede repetir el mismo aviso, por eso no se concatena una segunda vez.
+        val warningText = passengerWarnings.distinct().joinToString(". ")
+        val zoneWarning = if (trip.isUnsafeZone) {
+            if (lang == "en") "Warning, restricted zone ${trip.unsafeZoneName}. " else if (lang == "pt") "Atenção, área de risco ${trip.unsafeZoneName}. " else "Atención, zona a evitar ${trip.unsafeZoneName}. "
+        } else ""
+
         return when (lang) {
-            "pt" -> {
-                val homeSuffix = if (trip.isWayHome) " Ótimo, corrida a caminho de casa!" else ""
-                val stopsSuffix = if (trip.stopsCount > 1) " Atenção: viagem com ${trip.stopsCount} paradas." else if (trip.stopsCount == 1) " Atenção: viagem com parada intermediária." else ""
-                val core = "${platformPrefix}Valor oferecido: $grossAmount $currencyWord. $kmText quilômetros. $duration minutos. Ganho final: $netAmount $currencyWord.$homeSuffix$stopsSuffix"
-                if (trip.isUnsafeZone) {
-                    val zone = if (trip.unsafeZoneName.isNotBlank()) " em ${trip.unsafeZoneName}" else ""
-                    "Atenção! Área de risco$zone. $core"
-                } else if (trip.passengerFilterAlert.isNotBlank()) {
-                    "Atenção! Filtro de passageiro. $core"
-                } else when (trip.decision) {
-                    "BONUS_ELIGIBLE" -> "$core Corrida apta para bônus!"
-                    "BONUS_INELIGIBLE" -> "$core Corrida não apta para bônus."
-                    "HIGHLY_PROFITABLE" -> "$core Excelente corrida!"
-                    "PROFITABLE" -> "$core Corrida rentável."
-                    "MARGINAL" -> "$core Margem regular."
-                    else -> "$core Não compensa."
-                }
+            "pt" -> buildString {
+                append(zoneWarning).append(platformPrefix)
+                append("Valor bruto oferecido: $grossAmount $currencyWord. ")
+                append("$kmText quilômetros, $duration minutos. ")
+                append("Valor bruto por quilômetro: ${grossPerKm.toInt()} $currencyWord. ")
+                append("Valor bruto por hora: ${grossPerHour.toInt()} $currencyWord. ")
+                append("Ganancia neta estimada: $netAmount $currencyWord. ")
+                if (passengerDetails.isNotBlank()) append("Passageiro: $passengerDetails. ")
+                if (warningText.isNotBlank()) append("Atenção aos filtros do passageiro: $warningText. ")
+                if (trip.isWayHome) append("Viagem rumo a casa. ")
+                if (trip.stopsCount > 0) append("Atenção: ${trip.stopsCount} paradas. ")
+                append(when (trip.decision) { "BONUS_ELIGIBLE" -> "Viagem apta para bônus!"; "BONUS_INELIGIBLE" -> "Viagem não apta para bônus."; "HIGHLY_PROFITABLE" -> "Excelente corrida."; "PROFITABLE" -> "Corrida rentável."; "MARGINAL" -> "Margem regular."; else -> "Não compensa." })
             }
-            "en" -> {
-                val homeSuffix = if (trip.isWayHome) " Awesome, trip heading towards home!" else ""
-                val stopsSuffix = if (trip.stopsCount > 1) " Warning: trip with ${trip.stopsCount} stops." else if (trip.stopsCount == 1) " Warning: trip with multiple stops." else ""
-                val core = "${platformPrefix}Offered fare: $grossAmount $currencyWord. $kmText kilometers. $duration minutes. Final net profit: $netAmount $currencyWord.$homeSuffix$stopsSuffix"
-                if (trip.isUnsafeZone) {
-                    val zone = if (trip.unsafeZoneName.isNotBlank()) " in ${trip.unsafeZoneName}" else ""
-                    "Warning! Restricted zone$zone. $core"
-                } else if (trip.passengerFilterAlert.isNotBlank()) {
-                    "Warning! Passenger filter alert. $core"
-                } else when (trip.decision) {
-                    "BONUS_ELIGIBLE" -> "$core Trip eligible for bonus!"
-                    "BONUS_INELIGIBLE" -> "$core Trip not eligible for bonus."
-                    "HIGHLY_PROFITABLE" -> "$core Highly profitable!"
-                    "PROFITABLE" -> "$core Good profit."
-                    "MARGINAL" -> "$core Marginal."
-                    else -> "$core Unprofitable."
-                }
+            "en" -> buildString {
+                append(zoneWarning).append(platformPrefix)
+                append("Gross offered fare: $grossAmount $currencyWord. ")
+                append("$kmText kilometers, $duration minutes. ")
+                append("Gross per kilometer: ${grossPerKm.toInt()} $currencyWord. ")
+                append("Gross per hour: ${grossPerHour.toInt()} $currencyWord. ")
+                append("Estimated net earnings: $netAmount $currencyWord. ")
+                if (passengerDetails.isNotBlank()) append("Passenger: $passengerDetails. ")
+                if (warningText.isNotBlank()) append("Passenger filter warning: $warningText. ")
+                if (trip.isWayHome) append("Trip heading home. ")
+                if (trip.stopsCount > 0) append("Warning: ${trip.stopsCount} stops. ")
+                append(when (trip.decision) { "BONUS_ELIGIBLE" -> "Bonus-eligible trip!"; "BONUS_INELIGIBLE" -> "Trip not eligible for bonus."; "HIGHLY_PROFITABLE" -> "Excellent trip."; "PROFITABLE" -> "Profitable trip."; "MARGINAL" -> "Marginal trip."; else -> "Not worthwhile." })
             }
-            else -> { // Spanish (Default)
-                val homeSuffix = if (trip.isWayHome) " ¡Excelente, viaje rumbo a tu casa!" else ""
-                val stopsSuffix = if (trip.stopsCount > 1) " ¡Atención: viaje con ${trip.stopsCount} paradas!" else if (trip.stopsCount == 1) " ¡Atención: viaje con paradas intermedias!" else ""
-                val core = "${platformPrefix}Monto ofrecido: $grossAmount $currencyWord. $kmText kilómetros. $duration minutos. Ganancia final: $netAmount $currencyWord.$homeSuffix$stopsSuffix"
-                if (trip.isUnsafeZone) {
-                    val zone = if (trip.unsafeZoneName.isNotBlank()) ": ${trip.unsafeZoneName}" else ""
-                    "¡Atención! Zona a evitar$zone. $core"
-                } else if (trip.passengerFilterAlert.isNotBlank()) {
-                    "¡Atención! Alerta de pasajero. $core"
-                } else when (trip.decision) {
-                    "BONUS_ELIGIBLE" -> "$core ¡Viaje apto para bono!"
-                    "BONUS_INELIGIBLE" -> "$core Viaje no apto para bono."
-                    "HIGHLY_PROFITABLE" -> "$core ¡Excelente viaje!"
-                    "PROFITABLE" -> "$core Viaje rentable."
-                    "MARGINAL" -> "$core Margen regular."
-                    else -> "$core No conviene."
-                }
+            else -> buildString {
+                append(zoneWarning).append(platformPrefix)
+                append("Monto bruto ofrecido: $grossAmount $currencyWord. ")
+                append("$kmText kilómetros, $duration minutos. ")
+                append("Bruto por kilómetro: ${grossPerKm.toInt()} $currencyWord. ")
+                append("Bruto por hora: ${grossPerHour.toInt()} $currencyWord. ")
+                append("Ganancia neta estimada: $netAmount $currencyWord. ")
+                if (passengerDetails.isNotBlank()) append("Pasajero: $passengerDetails. ")
+                if (warningText.isNotBlank()) append("Atención, filtros del pasajero: $warningText. ")
+                if (trip.isWayHome) append("Viaje rumbo a tu casa. ")
+                if (trip.stopsCount > 0) append("Atención: ${trip.stopsCount} paradas. ")
+                append(when (trip.decision) { "BONUS_ELIGIBLE" -> "¡Viaje apto para bono!"; "BONUS_INELIGIBLE" -> "Viaje no apto para bono."; "HIGHLY_PROFITABLE" -> "Excelente viaje."; "PROFITABLE" -> "Viaje rentable."; "MARGINAL" -> "Margen regular."; else -> "No conviene." })
             }
         }
     }
 
     fun stop() {
+        // Do not let an offer dismissed before TTS initialization be spoken later.
+        pendingText = null
         try {
             tts?.stop()
         } catch (e: Exception) {
