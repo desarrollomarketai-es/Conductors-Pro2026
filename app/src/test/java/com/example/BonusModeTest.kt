@@ -13,6 +13,8 @@ class BonusModeTest {
     fun testBonusModeEligibleWhenUnderMaxDuration() {
         val config = DriverConfig(
             bonusModeEnabled = true,
+            filterPassengerRatingEnabled = false,
+            filterPassengerTripsEnabled = false,
             maxBonusDurationMinutes = 10,
             targetHourlyRate = 20000.0,
             targetRatePerKm = 1000.0
@@ -63,6 +65,8 @@ class BonusModeTest {
     fun testNormalModeWhenBonusDisabled() {
         val config = DriverConfig(
             bonusModeEnabled = false,
+            filterPassengerRatingEnabled = false,
+            filterPassengerTripsEnabled = false,
             maxBonusDurationMinutes = 10,
             targetHourlyRate = 12000.0,
             targetRatePerKm = 950.0
@@ -84,6 +88,8 @@ class BonusModeTest {
     fun testWayHomeFilterDetection() {
         val config = DriverConfig(
             wayHomeFilterEnabled = true,
+            filterPassengerRatingEnabled = false,
+            filterPassengerTripsEnabled = false,
             homeDestinationKeywords = "Caballito, Flores, Rivadavia"
         )
 
