@@ -230,7 +230,12 @@ class HubEngine private constructor(context: Context) {
         } ?: return null
 
         val (current, patched, persistedRecord) = update
-        if (!deduplicator.areEquivalentOffers(current, patched)) {
+        val currentSignature = deduplicator.signatureOf(current)
+        val patchedSignature = deduplicator.signatureOf(patched)
+        val identityChanged = currentSignature != null &&
+            patchedSignature != null &&
+            currentSignature != patchedSignature
+        if (identityChanged) {
             // Un cambio de tarifa o de ruta cambia la identidad funcional:
             // cerrar la oferta anterior y procesar una oferta nueva, aunque el
             // proveedor reutilice el mismo identificador externo.
