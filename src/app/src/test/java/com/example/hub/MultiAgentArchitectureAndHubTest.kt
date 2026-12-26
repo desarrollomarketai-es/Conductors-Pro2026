@@ -42,6 +42,7 @@ class MultiAgentArchitectureAndHubTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        UnifiedFloatingHubController.dismissAll(context)
         db = AppDatabase.getDatabase(context)
         repo = TripRepository.getInstance(db)
         hubEngine = HubEngine.getInstance(context)
