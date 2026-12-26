@@ -203,7 +203,8 @@ class HubEngine private constructor(context: Context) {
     private fun handleOfferUpdated(obs: AgentObservation.OfferUpdated): HubOffer? {
         if (obs.platform !in CaptureDispatcher.SUPPORTED_PLATFORMS) return null
         if (obs.grossFare <= 0.0 || obs.grossFare.isNaN() || obs.grossFare.isInfinite()) return null
-        val updatedOffer = synchronized(pendingLock) {
+
+        val update = synchronized(pendingLock) {
             val idx = _pendingOffers.value.indexOfFirst { existing ->
                 existing.platform == obs.platform && (
                     (!obs.offerRef.isNullOrBlank() && existing.id == obs.offerRef) ||
@@ -211,6 +212,7 @@ class HubEngine private constructor(context: Context) {
                     )
             }
             if (idx < 0) return@synchronized null
+
             val current = _pendingOffers.value[idx]
             val patched = current.copy(
                 grossFare = obs.grossFare,
@@ -221,14 +223,60 @@ class HubEngine private constructor(context: Context) {
                 rawText = obs.rawText.ifBlank { current.rawText },
                 stateUpdatedAt = obs.timestamp
             )
-            val list = _pendingOffers.value.toMutableList()
-            list[idx] = patched
-            _pendingOffers.value = list
-            if (_currentOffer.value?.id == patched.id) {
-                _currentOffer.value = patched
+            val record = _pendingOfferRecords.value.firstOrNull {
+                it.hubOfferId == current.id || it.offerId == current.id
             }
-            patched
+            Triple(current, patched, record)
         } ?: return null
+
+        val (current, patched, persistedRecord) = update
+        if (!deduplicator.areEquivalentOffers(current, patched)) {
+            // Un cambio de tarifa o de ruta cambia la identidad funcional:
+            // cerrar la oferta anterior y procesar una oferta nueva, aunque el
+            // proveedor reutilice el mismo identificador externo.
+            val oldRecord = persistedRecord ?: TripRecord(
+                timestamp = current.detectedAt,
+                platform = current.platform.displayName,
+                grossFare = current.grossFare,
+                distanceKm = current.distanceKm ?: 0.0,
+                durationMinutes = current.durationMinutes ?: 0.0,
+                origin = current.origin ?: "No detectado",
+                destination = current.destination ?: "No detectado",
+                offerId = current.id,
+                hubOfferId = current.id,
+                offerState = OfferState.DETECTADA.name,
+                state = OfferState.DETECTADA.name,
+                stateUpdatedAt = current.detectedAt
+            )
+            expireOfferFromHub(oldRecord)
+            return handleOfferObserved(
+                AgentObservation.OfferObserved(
+                    platform = obs.platform,
+                    timestamp = obs.timestamp,
+                    grossFare = obs.grossFare,
+                    distanceKm = obs.distanceKm ?: current.distanceKm,
+                    durationMinutes = obs.durationMinutes ?: current.durationMinutes,
+                    origin = obs.origin?.takeIf { it.isNotBlank() } ?: current.origin,
+                    destination = obs.destination?.takeIf { it.isNotBlank() } ?: current.destination,
+                    captureMethod = obs.captureMethod,
+                    externalOfferId = obs.externalOfferId ?: current.externalOfferId,
+                    rawText = obs.rawText.ifBlank { current.rawText }
+                )
+            )
+        }
+
+        val updatedOffer = patched
+        synchronized(pendingLock) {
+            val idx = _pendingOffers.value.indexOfFirst { it.id == current.id }
+            if (idx >= 0) {
+                val list = _pendingOffers.value.toMutableList()
+                list[idx] = updatedOffer
+                _pendingOffers.value = list
+            }
+            if (_currentOffer.value?.id == updatedOffer.id) {
+                _currentOffer.value = updatedOffer
+            }
+        }
         offerRepository.addOffer(updatedOffer)
         HubTrace.mark(
             "HUB_OFFER_UPDATED",
