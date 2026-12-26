@@ -378,7 +378,6 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     // 3.5.1 RECHAZO X: la decisión se delega al detector común, que
                     // identifica la oferta, ignora clics repetidos y protege viajes
                     // aceptados/finalizados.
-                    val clickPlatform = hubPlatformForPackage(eventPkg) ?: currentOffer?.platform
                     val rejectDecision = rejectionDetector.onRejectionClick(
                         click = RejectionClick(
                             packageName = eventPkg,
@@ -636,7 +635,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
             // Solo el único EN_CURSO puede recibir esta señal; ACTIVO queda en espera.
             val matchingInProgressTrip = completionObs?.let { observation ->
                 com.example.hub.engine.TripLifecycle.singleInProgressTripForPlatform(
-                    activeTrips,
+                    hubEngine.activeTripRecords.value,
                     observation.platform.displayName
                 )
             }
@@ -730,7 +729,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     // detección y este callback puede haber llegado otra oferta de la misma
                     // plataforma. HubEngine retira la oferta aceptada por offerRef al
                     // confirmar su transición en Room; el HUD del viaje EN_CURSO queda intacto.
-                    mainHandler.post {
+                    watcherHandler.post {
                         SoundChimeHelper.playProfitChime()
                     }
                     return
