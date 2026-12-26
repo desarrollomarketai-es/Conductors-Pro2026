@@ -4,7 +4,6 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,14 +15,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,18 +75,9 @@ fun ActiveTripMiniHub(
     val context = LocalContext.current
     val config by viewModel.config.collectAsState()
 
-    val resolvedTrips = remember(activeTrips, trip) {
-        if (activeTrips.isNotEmpty()) activeTrips else listOf(trip)
-    }
-    var selectedTripId by rememberSaveable { mutableLongStateOf(trip.id) }
-    val selectedTrip = remember(resolvedTrips, selectedTripId) {
-        resolvedTrips.firstOrNull { it.id == selectedTripId } ?: resolvedTrips.first()
-    }
-    LaunchedEffect(resolvedTrips, selectedTripId) {
-        if (resolvedTrips.none { it.id == selectedTripId }) {
-            selectedTripId = resolvedTrips.first().id
-        }
-    }
+    // HUB 2 representa exclusivamente el viaje que el conductor está realizando.
+    // Los viajes aceptados que esperan su turno permanecen fuera de esta vista.
+    val selectedTrip = trip
 
     var now by remember(selectedTrip.id) { mutableLongStateOf(System.currentTimeMillis()) }
     var showFinish by remember(selectedTrip.id) { mutableStateOf(false) }
@@ -125,7 +113,6 @@ fun ActiveTripMiniHub(
         OfferState.ACTIVO -> Color(0xFF38BDF8)
         else -> Color(0xFFFBBF24)
     }
-    val totalActive = maxOf(activeCount, resolvedTrips.size)
 
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -153,7 +140,7 @@ fun ActiveTripMiniHub(
                     Spacer(modifier = Modifier.width(8.dp))
                     val headerPrefix = if (canonicalState == OfferState.EN_CURSO) "VIAJE EN CURSO" else "VIAJE ASIGNADO"
                     Text(
-                        text = if (totalActive > 1) "$headerPrefix · $totalActive ACTIVOS" else headerPrefix,
+                        text = headerPrefix,
                         color = accent,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
@@ -165,57 +152,6 @@ fun ActiveTripMiniHub(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
-            }
-
-            if (resolvedTrips.size > 1) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    resolvedTrips.forEach { item ->
-                        val isSelected = item.id == selectedTrip.id
-                        val itemHour = timeFormatter.format(Date(item.timestamp))
-                        val itemPlatform = item.platform.uppercase(Locale.ROOT).ifBlank { "VIAJE" }
-                        val itemColor = when (OfferState.normalizeOrNull(item.state)) {
-                            OfferState.EN_CURSO -> Color(0xFF00E676)
-                            OfferState.ACTIVO -> Color(0xFF38BDF8)
-                            else -> Color(0xFF22D3EE)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) itemColor.copy(alpha = 0.2f) else Color(0xFF0F172A),
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) itemColor else Color(0xFF334155)
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .clickable { selectedTripId = item.id }
-                                .testTag("mini_hub_selector_${item.id}")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "$itemPlatform · $itemHour",
-                                    color = if (isSelected) Color.White else Color(0xFFCBD5E1),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                )
-                                Text(
-                                    text = labelForState(item.state),
-                                    color = itemColor,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
             }
 
             Row(
@@ -331,50 +267,7 @@ fun ActiveTripMiniHub(
                 }
             }
 
-            // Acciones operativas directas: confirmar asignación, marcar NO ASIGNADO, corregir estado o cancelar.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (canonicalState == OfferState.ACTIVO || canonicalState == OfferState.EN_CURSO) {
-                    MiniHubActionChip(
-                        label = "NO ASIGNADO",
-                        color = Color(0xFFF97316),
-                        tag = "mini_hub_not_assigned"
-                    ) {
-                        viewModel.transitionTrip(
-                            trip = selectedTrip,
-                            toState = OfferState.NO_ASIGNADA.name,
-                            note = "Marcado NO ASIGNADO desde Mini HUB"
-                        ) { result ->
-                            result.onSuccess {
-                                Toast.makeText(context, "Marcado como NO ASIGNADO", Toast.LENGTH_SHORT).show()
-                            }.onFailure {
-                                Toast.makeText(context, it.message ?: "No se pudo actualizar", Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
-                }
 
-                MiniHubActionChip(
-                    label = "Corregir estado",
-                    color = Color(0xFF38BDF8),
-                    tag = "mini_hub_correct_state"
-                ) {
-                    showCorrectState = true
-                }
-
-                MiniHubActionChip(
-                    label = "Cancelar",
-                    color = Color(0xFFEF4444),
-                    tag = "mini_hub_cancel_trip"
-                ) {
-                    showCancel = true
-                }
-            }
         }
     }
 

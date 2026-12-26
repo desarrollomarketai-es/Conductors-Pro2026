@@ -1294,9 +1294,6 @@ private fun TripCard(
                             }
                         }
                         OfferState.ACTIVO -> {
-                            ActionChip("Iniciar viaje", Color(0xFF22D3EE)) {
-                                onTransition(OfferState.EN_CURSO.name, null, "Viaje iniciado")
-                            }
                             ActionChip("Finalizar", Color(0xFF00E676), onFinalize)
                             ActionChip("NO ASIGNADO", Color(0xFFF97316)) {
                                 onTransition(OfferState.NO_ASIGNADA.name, null, "No se asignó")
