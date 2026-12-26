@@ -173,8 +173,7 @@ class Phase2GpsRaceTest {
             "Room no completó la transición a WAITING_TRIP. " +
                 "snapshot=${TripLocationTrackingState.state.value}, " +
                 "gpsPaused=${prefs.isGpsTrackingPaused()}, " +
-                "startedService=${shadowOf(context).peekNextStartedService()}, " +
-                "stoppedService=${shadowOf(context).peekNextStoppedService()}",
+                "startedService=${shadowOf(context).peekNextStartedService()}",
             waitUntil {
                 TripLocationTrackingState.state.value.status == TripLocationStatus.WAITING_TRIP &&
                     !prefs.isGpsTrackingPaused()
