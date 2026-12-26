@@ -219,12 +219,22 @@ class Phase2GpsRaceTest {
         )
 
         runBlocking(Dispatchers.IO) {
-            TripRepository.getInstance(db).transitionTrip(
+            val repository = TripRepository.getInstance(db)
+            val started = repository.transitionTrip(
+                tripId = acceptedTripId,
+                toState = "EN_CURSO",
+                isManual = false,
+                note = "Inicio de viaje de prueba"
+            )
+            assertTrue("El viaje aceptado debe pasar a EN_CURSO antes de finalizar", started.isSuccess)
+
+            val finalized = repository.transitionTrip(
                 tripId = acceptedTripId,
                 toState = "FINALIZADO",
                 isManual = false,
                 note = "Fin de viaje de prueba"
             )
+            assertTrue("El viaje EN_CURSO debe poder finalizarse", finalized.isSuccess)
         }
 
         assertTrue(
