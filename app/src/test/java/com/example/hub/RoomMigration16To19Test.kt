@@ -10,7 +10,6 @@ import com.example.data.local.AppDatabase
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,14 +21,8 @@ import java.io.File
  * exportado real `app/schemas/com.example.data.local.AppDatabase/16.json` y validando
  * el resultado con Room (`onValidateSchema`) al abrir `AppDatabase` v19.
  *
- * PENDIENTE DOCUMENTADO — `17.json`:
- * `app/schemas/com.example.data.local.AppDatabase/17.json` NO existe en el proyecto
- * ni hay historial `.git` para recuperar el commit histórico de `version = 17`.
- * Además, `MIGRATION_16_17` declara cláusulas SQL `DEFAULT` en las 10 columnas no-PK
- * de `trip_incidents`, mientras que la entidad `TripIncident` actual (`18.json`) omite
- * `@ColumnInfo(defaultValue = ...)`. Por ello no se genera ni reconstruye manualmente
- * un `17.json` sintético; debe recuperarse del commit/exportación real de v17 si se
- * desea habilitar `MigrationTestHelper` partiendo desde v17.
+ * La migración 16→17 se valida directamente contra la estructura SQL declarada por
+ * la entidad Room actual. No se depende de snapshots históricos 17.json/18.json ausentes.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
