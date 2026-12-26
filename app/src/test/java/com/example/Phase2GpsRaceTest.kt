@@ -45,6 +45,7 @@ class Phase2GpsRaceTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences("driver_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        TripLocationTrackingService.stop(context)
         prefs = PreferencesManager.getInstance(context)
         prefs.setGpsRecordingEnabled(false)
         prefs.setGpsTrackingPaused(false)
@@ -56,6 +57,7 @@ class Phase2GpsRaceTest {
 
     @After
     fun tearDown() {
+        TripLocationTrackingService.stop(context)
         prefs.setGpsRecordingEnabled(false)
         prefs.setGpsTrackingPaused(false)
         runBlocking(Dispatchers.IO) { db.clearAllTables() }
