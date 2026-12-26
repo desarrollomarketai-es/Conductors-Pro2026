@@ -223,4 +223,66 @@ class OfferDeduplicationAndLockTest {
         )
         assertFalse("Oferta legítima nueva debe ser aceptada", dedup.isDuplicateOffer(genuinelyNew))
     }
+
+    @Test
+    fun `signature takes precedence over external offer identifiers`() {
+        val dedup = OfferDeduplicator()
+        val first = offer(
+            id = "capture-1",
+            fare = 8123.45,
+            origin = "Av. Rivadavia 100",
+            dest = "Caballito"
+        ).copy(externalOfferId = "provider-id-1")
+
+        assertFalse(dedup.isDuplicateOffer(first, now = t0))
+        val sameOfferDifferentExternalId = first.copy(
+            id = "capture-2",
+            externalOfferId = "provider-id-2"
+        )
+        assertTrue(
+            "La misma firma debe ser duplicada aunque cambie el ID externo",
+            dedup.isDuplicateOffer(sameOfferDifferentExternalId, now = t0 + 86_400_000L)
+        )
+    }
+
+    @Test
+    fun `changed fare with same external identifier is a new offer`() {
+        val dedup = OfferDeduplicator()
+        val first = offer(
+            id = "capture-a",
+            fare = 9000.00,
+            origin = "Av. Santa Fe 1000",
+            dest = "Retiro"
+        ).copy(externalOfferId = "stable-provider-id")
+
+        assertFalse(dedup.isDuplicateOffer(first, now = t0))
+        val fareChanged = first.copy(
+            id = "capture-b",
+            grossFare = 9500.00
+        )
+        assertFalse(
+            "Un cambio de importe debe generar una oferta nueva aunque el ID externo sea igual",
+            dedup.isDuplicateOffer(fareChanged, now = t0 + 1_000L)
+        )
+    }
+
+    @Test
+    fun `rejected offer signature remains suppressed without time window`() {
+        val dedup = OfferDeduplicator()
+        val rejected = offer(
+            id = "rejected-1",
+            fare = 7100.00,
+            origin = "Av. Córdoba 500",
+            dest = "Microcentro"
+        )
+        assertFalse(dedup.isDuplicateOffer(rejected, now = t0))
+        dedup.markRejected(rejected, now = t0)
+
+        val repeated = rejected.copy(id = "repeated-after-day")
+        assertTrue(
+            "Una oferta rechazada idéntica no debe reaparecer por transcurrir tiempo",
+            dedup.isDuplicateOffer(repeated, now = t0 + 86_400_000L)
+        )
+    }
+
 }
