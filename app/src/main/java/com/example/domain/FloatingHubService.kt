@@ -572,7 +572,9 @@ object UnifiedFloatingHubController {
         val aIds = listOf(a.offerId, a.hubOfferId).filter { it.isNotBlank() }
         val bIds = listOf(b.offerId, b.hubOfferId).filter { it.isNotBlank() }
         if (aIds.any { it in bIds }) return true
-        return false
+        // El ID externo puede variar entre capturas de la misma oferta.
+        // La cola usa la misma firma estricta que el motor: plataforma, centavos y ruta.
+        return matchesSnapshot(buildSnapshot(a), b)
     }
 
     private fun removeMatchingQueuedOffers(trip: TripRecord): Boolean {
