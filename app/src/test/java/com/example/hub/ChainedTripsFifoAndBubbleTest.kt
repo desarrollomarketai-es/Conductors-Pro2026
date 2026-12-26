@@ -464,7 +464,7 @@ class ChainedTripsFifoAndBubbleTest {
             assertNotNull(bubble)
             val finalizeBtn = hubView.findViewWithTag<TextView>(UnifiedFloatingHubView.TAG_FINALIZE_TRIP_BTN)
             assertNotNull(finalizeBtn)
-            assertEquals("FINALIZAR", finalizeBtn.text.toString())
+            assertEquals("FINALIZAR VIAJE", finalizeBtn.text.toString())
 
             // Tap FINALIZAR -> opens FinishTripOverlay modal with preloaded fare
             finalizeBtn.performClick()
