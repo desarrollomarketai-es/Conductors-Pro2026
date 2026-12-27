@@ -68,7 +68,7 @@ object VehicleCostSummaryCalculator {
         val shiftsInRange = dailyShifts.filter { it.dateEpochMillis in range }
         val logsInRange = maintenanceLogs.filter { it.timestamp in range }
 
-        val tripRevenue = completedTrips.sumOf { (it.actualCollectedFare ?: it.grossFare).coerceAtLeast(0.0) }
+        val tripRevenue = sumConfirmedCollectedFares(completedTrips.map { it.actualCollectedFare })
         val shiftRevenue = shiftsInRange.sumOf { (it.totalEarnings + it.bonusEarnings).coerceAtLeast(0.0) }
         val realizedRevenue = maxOf(tripRevenue, shiftRevenue)
 
@@ -153,3 +153,11 @@ object VehicleCostSummaryCalculator {
         )
     }
 }
+
+
+/**
+ * Suma exclusivamente cobros confirmados por el conductor.
+ * grossFare es el importe ofrecido y nunca debe presentarse como dinero cobrado.
+ */
+internal fun sumConfirmedCollectedFares(fares: Iterable<Double?>): Double =
+    fares.sumOf { it?.coerceAtLeast(0.0) ?: 0.0 }
