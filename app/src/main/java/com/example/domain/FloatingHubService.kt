@@ -767,16 +767,34 @@ object UnifiedFloatingHubController {
                 renderNow()
             },
             onFinalizeTrip = { trip, collectedFare ->
-                HubEngine.getInstance(ctx).finalizeTripFromHub(trip, collectedFare)
-                showToast("Viaje finalizado")
+                ioScope.launch {
+                    val result = HubEngine.getInstance(ctx).finalizeTripFromHub(trip, collectedFare)
+                    when {
+                        result.success && result.partial ->
+                            showToast("Viaje finalizado, pero no se pudo activar el siguiente. Revisá el HUB.")
+                        result.success ->
+                            showToast("Viaje finalizado")
+                        result.partial ->
+                            showToast("El viaje quedó finalizado, pero hubo un error al actualizar el HUB. Revisá el estado.")
+                        else ->
+                            showToast("No se pudo finalizar el viaje. Sigue pendiente; volvé a intentarlo.")
+                    }
+                    renderNow()
+                }
             },
             onNotAssignedTrip = { trip ->
-                HubEngine.getInstance(ctx).notAssignedTripFromHub(trip)
-                showToast("Marcado como no asignado")
+                ioScope.launch {
+                    val result = HubEngine.getInstance(ctx).notAssignedTripFromHub(trip)
+                    showToast(if (result.success) "Marcado como no asignado" else "No se pudo registrar como no asignado.")
+                    renderNow()
+                }
             },
             onCancelTrip = { trip ->
-                HubEngine.getInstance(ctx).cancelTripFromHub(trip)
-                showToast("Viaje cancelado")
+                ioScope.launch {
+                    val result = HubEngine.getInstance(ctx).cancelTripFromHub(trip)
+                    showToast(if (result.success) "Viaje cancelado" else "No se pudo cancelar el viaje.")
+                    renderNow()
+                }
             },
             onOpenGps = { trip ->
                 val cfg = prefs.getConfig()
