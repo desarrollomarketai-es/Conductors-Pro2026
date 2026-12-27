@@ -1253,13 +1253,14 @@ class TripRepository(private val db: AppDatabase) {
     }
 
     companion object {
-        @Volatile
-        private var INSTANCE: TripRepository? = null
-
-        fun getInstance(db: AppDatabase): TripRepository =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: TripRepository(db).also { INSTANCE = it }
-            }
+        /**
+         * TripRepository es un adaptador sin estado propio: cada instancia debe
+         * quedar ligada exactamente a la AppDatabase recibida. Cachear una única
+         * instancia global podía conservar DAOs de una base anterior (especialmente
+         * en recreaciones del proceso y pruebas Robolectric), haciendo que las
+         * escrituras y los observadores GPS/Room consultaran bases distintas.
+         */
+        fun getInstance(db: AppDatabase): TripRepository = TripRepository(db)
     }
 }
 

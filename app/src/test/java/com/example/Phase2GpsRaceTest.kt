@@ -227,14 +227,25 @@ class Phase2GpsRaceTest {
                 note = "Inicio de viaje de prueba"
             )
             assertTrue("El viaje aceptado debe pasar a EN_CURSO antes de finalizar", started.isSuccess)
+            assertEquals(
+                "La transición a EN_CURSO debe quedar persistida en la misma base que observa GPS",
+                "EN_CURSO",
+                db.tripDao().getTripById(acceptedTripId)?.state
+            )
 
             val finalized = repository.transitionTrip(
                 tripId = acceptedTripId,
                 toState = "FINALIZADO",
                 isManual = false,
-                note = "Fin de viaje de prueba"
+                note = "Fin de viaje de prueba",
+                collectedFare = 4200.0
             )
             assertTrue("El viaje EN_CURSO debe poder finalizarse", finalized.isSuccess)
+            assertEquals(
+                "La finalización confirmada debe quedar persistida antes de esperar la emisión Room",
+                "FINALIZADO",
+                db.tripDao().getTripById(acceptedTripId)?.state
+            )
         }
 
         assertTrue(

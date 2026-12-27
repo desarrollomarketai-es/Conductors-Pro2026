@@ -169,7 +169,12 @@ class ChainedTripsFifoAndBubbleTest {
         repo.transitionTrip(queuedId, OfferState.ACTIVO.name, isManual = true)
 
         // Una pantalla/acción genérica de fin no puede convertir ACTIVO en FINALIZADO.
-        val result = repo.finalizeLatestActiveTrip(platform = "Uber")
+        // Este camino de repositorio solo puede cerrar con un importe cobrado
+        // explícitamente confirmado por el conductor.
+        val result = repo.finalizeLatestActiveTrip(
+            actualCollectedFare = 4000.0,
+            platform = "Uber"
+        )
         assertNull(result)
         assertEquals(OfferState.ACTIVO.name, db.tripDao().getTripById(queuedId)?.state)
     }
