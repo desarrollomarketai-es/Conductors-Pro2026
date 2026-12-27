@@ -264,7 +264,7 @@ fun OfferScannerScreen(viewModel: AppViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF0B1120))
+                        .background(Color(0xFF101D35))
                         .padding(vertical = 4.dp)
                 ) {
                     ActiveTripMiniHub(
@@ -518,7 +518,7 @@ fun OfferScannerScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.5.dp, Color(0xFF00E676)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -704,7 +704,7 @@ fun OfferScannerScreen(viewModel: AppViewModel) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                         ) {
                             Icon(Icons.Default.CameraAlt, contentDescription = null, tint = Color.Black)
                             Spacer(modifier = Modifier.width(8.dp))
@@ -1035,7 +1035,7 @@ fun OfferScannerScreen(viewModel: AppViewModel) {
             item {
                 Card(
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                     border = BorderStroke(1.dp, Color(0xFF334155)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1135,7 +1135,7 @@ if (filteredTrips.isEmpty()) {
             item {
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1173,7 +1173,7 @@ if (filteredTrips.isEmpty()) {
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -1464,7 +1464,7 @@ if (filteredTrips.isEmpty()) {
                             Toast.makeText(context, "Ingresa un monto válido", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) {
                     Text("Guardar Gasto", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
@@ -1512,7 +1512,7 @@ private fun AccessibilitySupervisionCard(
 
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.dp, stateColor.copy(alpha = 0.55f)),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1666,7 +1666,7 @@ private fun AccessibilitySupervisionCard(
                     onClick = onOpenSettings,
                     modifier = Modifier.weight(1.4f),
                     shape = RoundedCornerShape(8.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) {
                     Text(
                         "Abrir Ajustes de accesibilidad",

@@ -102,7 +102,7 @@ fun MoreScreen(viewModel: AppViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF060B14))
+                    .background(Color(0xFF101D35))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -157,7 +157,7 @@ private fun MoreMenuCard(
 ) {
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
         modifier = Modifier
             .fillMaxWidth()
@@ -200,7 +200,7 @@ private fun SystemDiagnosticsCard(context: Context) {
 
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
         modifier = Modifier.fillMaxWidth()
     ) {

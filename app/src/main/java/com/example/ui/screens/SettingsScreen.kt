@@ -559,7 +559,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -855,7 +855,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFF0284C7).copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1043,7 +1043,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFF00C853).copy(alpha = 0.5f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1445,7 +1445,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1469,7 +1469,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1571,7 +1571,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1811,7 +1811,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(
                     1.5.dp,
                     if (fuelReminderEnabled) Color(0xFF0284C7) else Color(0xFF334155)
@@ -2037,7 +2037,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -2061,7 +2061,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2251,7 +2251,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFF00E676).copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -2429,7 +2429,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(
                     1.5.dp,
                     if (bonusModeEnabled) Color(0xFF00E676) else Color(0xFF334155)
@@ -2784,7 +2784,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                                             Button(
                                                 onClick = { bonusCompletedTrips += 1 },
                                                 shape = RoundedCornerShape(6.dp),
-                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                             ) {
                                                 Text("+1", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -2900,7 +2900,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -2924,7 +2924,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFF00C853).copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -3000,7 +3000,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(
                     1.5.dp,
                     if (wayHomeFilterEnabled) Color(0xFF0D9488) else Color(0xFF334155)
@@ -3083,7 +3083,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(
                     1.5.dp,
                     if (alertMultipleStops) Color(0xFFF59E0B) else Color(0xFF334155)
@@ -3160,7 +3160,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -3212,7 +3212,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -3596,7 +3596,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -4165,7 +4165,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) {
                     Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -4184,7 +4184,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(
                     1.5.dp,
                     Color(0xFF334155)
@@ -4527,7 +4527,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -4551,7 +4551,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -5165,7 +5165,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -5189,7 +5189,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFF64748B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -5275,7 +5275,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -5513,7 +5513,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = Color.Black)
                 Spacer(modifier = Modifier.width(8.dp))

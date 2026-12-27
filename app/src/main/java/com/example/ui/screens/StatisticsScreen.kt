@@ -481,7 +481,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
             item {
                 Card(
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                     border = BorderStroke(1.dp, Color(0xFF1E293B))
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -552,7 +552,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
             item {
                 Card(
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                     border = BorderStroke(1.dp, Color(0xFF1E293B))
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -626,7 +626,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
             item {
                 Card(
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                     border = BorderStroke(1.dp, Color(0xFF1E293B))
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -759,7 +759,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
             item {
                 Card(
                     shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                     border = BorderStroke(1.dp, Color(0xFF1E293B))
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -928,7 +928,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF00C853),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color(0xFFCBD5E1)
@@ -949,7 +949,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF00C853),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color(0xFFCBD5E1)
@@ -1004,7 +1004,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF00C853),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color(0xFFCBD5E1)
@@ -1025,7 +1025,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF00C853),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color(0xFFCBD5E1)
@@ -1046,7 +1046,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF00C853),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color(0xFFCBD5E1)
@@ -1067,7 +1067,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF00C853),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color(0xFFCBD5E1)
@@ -1088,7 +1088,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF00C853),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color(0xFFCBD5E1)
@@ -1290,7 +1290,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
             item {
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
@@ -1349,7 +1349,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                                     showShiftDialog = true
                                 },
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                             ) {
                                 Text(
                                     text = when (lang) {
@@ -1715,7 +1715,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                 item {
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                         border = BorderStroke(1.dp, Color(0xFF1E293B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1789,7 +1789,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                     item {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -1834,7 +1834,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                     item {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -1946,7 +1946,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                     item {
                         Card(
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
@@ -1990,7 +1990,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                                         shiftToEdit = null
                                         showShiftDialog = true
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.Black)
@@ -3341,7 +3341,7 @@ fun DailyShiftEntryDialog(
                     item {
                         Card(
                             shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
@@ -3373,7 +3373,7 @@ fun DailyShiftEntryDialog(
                     item {
                         Card(
                             shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -3496,7 +3496,7 @@ fun DailyShiftEntryDialog(
                     item {
                         Card(
                             shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3573,7 +3573,7 @@ fun DailyShiftEntryDialog(
                         item {
                             Card(
                                 shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3601,7 +3601,7 @@ fun DailyShiftEntryDialog(
                     item {
                         Card(
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                             border = BorderStroke(1.dp, Color(0xFF10B981)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -3688,7 +3688,7 @@ fun DailyShiftEntryDialog(
                         },
                         modifier = Modifier.weight(2f),
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color.Black)
                         Spacer(modifier = Modifier.width(6.dp))
@@ -3717,7 +3717,7 @@ fun AppInputSection(
 ) {
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(12.dp)) {

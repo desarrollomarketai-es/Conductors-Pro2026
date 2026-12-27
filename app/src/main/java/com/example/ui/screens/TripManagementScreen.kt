@@ -244,7 +244,7 @@ fun TripManagementScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF0B1120))
+                        .background(Color(0xFF101D35))
                         .padding(vertical = 4.dp)
                 ) {
                     ActiveTripMiniHub(
@@ -350,7 +350,7 @@ fun TripManagementScreen(
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFF00C853)),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -528,7 +528,7 @@ fun TripManagementScreen(
                         }
                         finalizeTrip = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) { Text("Finalizar", color = Color.Black, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
@@ -584,7 +584,7 @@ fun TripManagementScreen(
                         }
                         collectTrip = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) { Text("Guardar", color = Color.Black, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
@@ -741,7 +741,7 @@ fun TripManagementScreen(
                                             }
                                         }
                                     },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text("Son distintos", color = Color.Black, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
@@ -914,7 +914,7 @@ private fun HeaderCard(
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.2.dp, Color(0xFF00E676))
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -973,7 +973,7 @@ private fun HeaderCard(
                         .weight(1f)
                         .testTag("add_manual_trip_button"),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -1021,7 +1021,7 @@ private fun HistoryFilters(
 ) {
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.dp, Color(0xFF1E293B))
     ) {
         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1136,7 +1136,7 @@ private fun TripCard(
     }
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.dp, color.copy(alpha = 0.65f)),
         modifier = Modifier
             .fillMaxWidth()
