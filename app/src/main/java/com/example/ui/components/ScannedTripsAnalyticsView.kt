@@ -310,7 +310,7 @@ fun ScannedTripsAnalyticsView(
         // Range Filter Buttons (Hoy / Esta Semana / Este Mes / Todo)
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
@@ -346,7 +346,7 @@ fun ScannedTripsAnalyticsView(
                         onClick = { selectedTimeRange = OcrTimeRange.TODAY },
                         label = { Text("☀️ Hoy") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF38BDF8),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color.White
@@ -357,7 +357,7 @@ fun ScannedTripsAnalyticsView(
                         onClick = { selectedTimeRange = OcrTimeRange.WEEK },
                         label = { Text("📅 Esta Semana") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF38BDF8),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color.White
@@ -368,7 +368,7 @@ fun ScannedTripsAnalyticsView(
                         onClick = { selectedTimeRange = OcrTimeRange.MONTH },
                         label = { Text("📈 Este Mes") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF38BDF8),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color.White
@@ -379,7 +379,7 @@ fun ScannedTripsAnalyticsView(
                         onClick = { selectedTimeRange = OcrTimeRange.ALL },
                         label = { Text("🌐 Todo") },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Color(0xFF38BDF8),
+                            selectedContainerColor = Color(0xFFF59E0B),
                             selectedLabelColor = Color.Black,
                             containerColor = Color(0xFF1E293B),
                             labelColor = Color.White
@@ -392,7 +392,7 @@ fun ScannedTripsAnalyticsView(
         // Primary Hero Quality Breakdown Card
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             modifier = Modifier.fillMaxWidth().border(1.2.dp, Color(0xFF334155), RoundedCornerShape(20.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -535,7 +535,7 @@ fun ScannedTripsAnalyticsView(
         // Section: Breakdown by Application (Uber vs DiDi vs Cabify vs aRemo)
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
@@ -571,7 +571,7 @@ fun ScannedTripsAnalyticsView(
         // Section: Time of Day Breakdown (Horarios Más y Menos Rentables)
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFF1E293B), RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
@@ -623,7 +623,7 @@ fun ScannedTripsAnalyticsView(
                 onClick = { onSelectSubFilter(ScannedSubFilter.ALL) },
                 label = { Text("Todos ($totalScanned)") },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFF38BDF8),
+                    selectedContainerColor = Color(0xFFF59E0B),
                     selectedLabelColor = Color.Black,
                     containerColor = Color(0xFF1E293B),
                     labelColor = Color.White
