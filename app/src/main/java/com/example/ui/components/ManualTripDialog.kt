@@ -477,7 +477,7 @@ fun ManualTripDialog(
                     )
                     onSave(newRecord)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) {
                 Text("Guardar viaje", color = Color.Black, fontWeight = FontWeight.Bold)
             }

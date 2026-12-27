@@ -181,7 +181,7 @@ fun ManualDuplicateReviewCard(
             ) {
                 Button(
                     onClick = onConfirmDistinct,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .weight(1f)

@@ -213,7 +213,7 @@ fun ActiveTripMiniHub(
             ) {
                 Button(
                     onClick = { showFinish = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .weight(1.25f)
@@ -493,7 +493,7 @@ private fun FinishTripDialog(
                         observations.trim().ifBlank { null }
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
             ) { Text("Finalizar viaje", color = Color.Black, fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
