@@ -1026,6 +1026,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 observations = observations
             )
             if (result.isSuccess) {
+                // Tras confirmar el cobro, promover automáticamente el siguiente
+                // ACTIVO de la cola FIFO. El contador comienza en esta transición.
+                runCatching {
+                    val activeRows = tripRepository.getActiveTripRows()
+                    val hasCurrentTrip = activeRows.any {
+                        com.example.hub.model.OfferState.normalize(
+                            it.state,
+                            com.example.hub.model.OfferState.ACTIVO
+                        ) == com.example.hub.model.OfferState.EN_CURSO
+                    }
+                    if (!hasCurrentTrip) {
+                        val nextQueued = com.example.hub.engine.TripLifecycle.activeTrips(activeRows)
+                            .firstOrNull {
+                                com.example.hub.model.OfferState.normalize(
+                                    it.state,
+                                    com.example.hub.model.OfferState.ACTIVO
+                                ) == com.example.hub.model.OfferState.ACTIVO
+                            }
+                        if (nextQueued != null) {
+                            tripRepository.transitionTrip(
+                                tripId = nextQueued.id,
+                                toState = com.example.hub.model.OfferState.EN_CURSO.name,
+                                source = com.example.hub.engine.TripLifecycle.SOURCE_HUD,
+                                actor = com.example.hub.engine.TripLifecycle.ACTOR_SYSTEM,
+                                isManual = false,
+                                note = "Promoción FIFO automática tras confirmar el cobro del viaje #${trip.id}",
+                                allowCorrection = false
+                            )
+                        }
+                    }
+                }
                 syncHubAndMultiAppAfterRoomChange(changedTrip = result.getOrNull()?.trip)
             }
             onResult?.invoke(result.map { it.trip })
