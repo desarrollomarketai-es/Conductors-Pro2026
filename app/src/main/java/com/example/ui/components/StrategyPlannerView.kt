@@ -112,7 +112,7 @@ fun StrategyPlannerView(
         // 1. HERO BANNER: Strategy Blueprint Target
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             border = BorderStroke(1.5.dp, Color(0xFF10B981).copy(alpha = 0.6f)),
             modifier = Modifier.fillMaxWidth()
         ) {
