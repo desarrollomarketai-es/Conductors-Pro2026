@@ -49,7 +49,6 @@ class TripManager(
         actualCollectedFare: Double? = null,
         note: String = "Finalización desde HUB"
     ): HubTrip? {
-        val collected = actualCollectedFare?.takeIf { it >= 0.0 }
         val activeRows = db.getActiveTripRows().filter { row ->
             platform == null || HubPlatform.fromString(row.platform) == platform
         }
@@ -59,6 +58,9 @@ class TripManager(
             OfferState.normalize(it.state, OfferState.ACTIVO) == OfferState.EN_CURSO
         }
         val target = inProgressRows.singleOrNull() ?: return null
+        val collected = actualCollectedFare?.takeIf {
+            it.isFinite() && it >= target.grossFare
+        } ?: return null
         val result = db.transitionTrip(
             tripId = target.id,
             toState = OfferState.FINALIZADO,
