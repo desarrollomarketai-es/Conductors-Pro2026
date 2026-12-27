@@ -1097,72 +1097,19 @@ class HubEngine private constructor(context: Context) {
      * Si no llega identidad, exige un único EN_CURSO. Los ACTIVO encadenados
      * nunca se finalizan automáticamente: pueden estar esperando su turno.
      */
+    /**
+     * La señal nativa de fin no cierra el viaje por sí sola.
+     * El conductor confirma el importe cobrado desde HUB 2 antes de
+     * registrar FINALIZADO y promover el siguiente viaje de la cola.
+     */
     private fun finishTripFromObservation(obs: AgentObservation.TripCompletionObserved) {
-        scope.launch {
-            try {
-                dbWriteMutex.withLock {
-                    val activeRows = db.getActiveTripRows().filter {
-                        HubPlatform.fromString(it.platform) == obs.platform
-                    }
-                    val targetCandidate = when {
-                        obs.tripId != null && obs.tripId > 0L -> activeRows.firstOrNull { it.id == obs.tripId }
-                        !obs.offerRef.isNullOrBlank() -> activeRows.firstOrNull {
-                            it.hubOfferId == obs.offerRef || it.offerId == obs.offerRef
-                        }
-                        else -> {
-                            val inProgress = activeRows.filter {
-                                OfferState.normalize(it.state, OfferState.ACTIVO) == OfferState.EN_CURSO
-                            }
-                            inProgress.singleOrNull()
-                        }
-                    }
-                    // Incluso con offerRef/tripId coincidente, una fila ACTIVO es
-                    // una asignación en espera, no un viaje que pueda darse por terminado.
-                    val target = targetCandidate?.takeIf {
-                        OfferState.normalize(it.state, OfferState.ACTIVO) == OfferState.EN_CURSO
-                    }
-                    if (target == null) {
-                        HubTrace.mark(
-                            "HUB_FINISH_IDENTITY_UNRESOLVED",
-                            obs.offerRef,
-                            "platform" to obs.platform.name,
-                            "tripId" to (obs.tripId ?: 0L),
-                            "activeCandidates" to activeRows.size
-                        )
-                        return@withLock
-                    }
-                    val result = db.transitionTrip(
-                        tripId = target.id,
-                        toState = OfferState.FINALIZADO,
-                        source = TripLifecycle.SOURCE_DETECCION,
-                        actor = TripLifecycle.ACTOR_SYSTEM,
-                        isManual = false,
-                        note = obs.evidence.ifBlank { "Fin detectado en app nativa (${obs.platform.displayName})" },
-                        allowCorrection = false
-                    )
-                    val finished = result.getOrNull()?.trip?.toHubTrip()
-                    if (finished != null) {
-                        CaptureDispatcher.recordTripFinished(finished.platform, obs.timestamp)
-                        tripRepository.restoreFromDatabase()
-                    }
-                    HubTrace.mark(
-                        "HUB_FINISH_BY_IDENTITY",
-                        obs.offerRef ?: target.hubOfferId.ifBlank { target.offerId },
-                        "platform" to obs.platform.name,
-                        "tripId" to target.id,
-                        "ok" to (finished != null),
-                        "error" to (result.exceptionOrNull()?.message ?: "")
-                    )
-                }
-            } catch (error: Exception) {
-                HubTrace.mark(
-                    "HUB_FINISH_BY_IDENTITY_ERROR",
-                    obs.offerRef,
-                    "platform" to obs.platform.name,
-                    "error" to (error.message ?: error.javaClass.simpleName)
-                )
-            }
-        }
+        HubTrace.mark(
+            "HUB_COMPLETION_OBSERVED_AWAITING_DRIVER_CONFIRMATION",
+            obs.offerRef ?: "trip:${obs.tripId ?: 0L}",
+            "platform" to obs.platform.name,
+            "tripId" to (obs.tripId ?: 0L),
+            "evidence" to obs.evidence
+        )
     }
 
     private suspend fun restorePendingOffersFromRoom() {
