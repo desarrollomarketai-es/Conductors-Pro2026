@@ -276,7 +276,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = Color(0xFF1E293B),
+                                    color = Color(0xFF064E3B),
                                     border = BorderStroke(1.dp, Color(0xFF00E676))
                                 ) {
                                     Text(
