@@ -183,6 +183,13 @@ class TripLocationTrackingService : Service() {
             ) { trips, consentEnabled, paused, _ ->
                 Triple(trips, consentEnabled, paused)
             }.collect { (trips, consentEnabled, paused) ->
+                // Room Flow puede entregar una lista ya invalidada pero todavía
+                // anterior mientras se procesan escrituras concurrentes. Antes de
+                // decidir si el GPS sigue asociado a un viaje, reconciliamos contra
+                // una lectura puntual de la misma DB. Esto evita conservar PAUSED /
+                // un viaje ACTIVO fantasma después de que la transacción ya finalizó.
+                val authoritativeTrips = runCatching { dao.getAllTripsList() }
+                    .getOrElse { trips }
                 val hasPermission = runCatching {
                     GeoLocationHelper.hasLocationPermission(applicationContext)
                 }.getOrDefault(false)
@@ -190,7 +197,7 @@ class TripLocationTrackingService : Service() {
                     routeRecorder.hasEnabledProvider()
                 }.getOrDefault(false)
                 val decision = coordinator.evaluate(
-                    allTrips = trips,
+                    allTrips = authoritativeTrips,
                     consentEnabled = consentEnabled,
                     paused = paused,
                     hasPermission = hasPermission,
