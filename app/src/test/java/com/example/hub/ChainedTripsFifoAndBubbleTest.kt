@@ -54,6 +54,71 @@ class ChainedTripsFifoAndBubbleTest {
     }
 
     @Test
+    fun hubConfirmationWaitsForRoomAndPromotesNextQueuedTripInFifoOrder() = runBlocking {
+        val now = System.currentTimeMillis()
+        val currentId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "Uber",
+                grossFare = 4000.0,
+                origin = "Palermo",
+                destination = "Retiro",
+                hubOfferId = "hub-confirm-current",
+                timestamp = now
+            )
+        )
+        assertTrue(repo.transitionTrip(currentId, OfferState.ACTIVO.name, isManual = true).isSuccess)
+        assertTrue(repo.transitionTrip(currentId, OfferState.EN_CURSO.name, allowCorrection = true).isSuccess)
+
+        val queuedId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "Uber",
+                grossFare = 5500.0,
+                origin = "Retiro",
+                destination = "Belgrano",
+                hubOfferId = "hub-confirm-next",
+                timestamp = now + 1
+            )
+        )
+        assertTrue(repo.transitionTrip(queuedId, OfferState.ACTIVO.name, isManual = true).isSuccess)
+
+        val current = db.tripDao().getTripById(currentId)!!
+        val result = hubEngine.finalizeTripFromHub(current, 4300.0)
+
+        assertTrue(result.success)
+        assertFalse(result.partial)
+        val finalized = db.tripDao().getTripById(currentId)!!
+        assertEquals(OfferState.FINALIZADO.name, finalized.state)
+        assertEquals(4300.0, finalized.actualCollectedFare, 0.01)
+
+        // La promoción ocurre únicamente después del commit del cierre actual.
+        assertEquals(OfferState.EN_CURSO.name, db.tripDao().getTripById(queuedId)?.state)
+    }
+
+    @Test
+    fun hubConfirmationRejectsFareBelowOfferAndKeepsTripInProgress() = runBlocking {
+        val now = System.currentTimeMillis()
+        val currentId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "Cabify",
+                grossFare = 4200.0,
+                origin = "Centro",
+                destination = "Palermo",
+                hubOfferId = "hub-confirm-invalid-fare",
+                timestamp = now
+            )
+        )
+        assertTrue(repo.transitionTrip(currentId, OfferState.ACTIVO.name, isManual = true).isSuccess)
+        assertTrue(repo.transitionTrip(currentId, OfferState.EN_CURSO.name, allowCorrection = true).isSuccess)
+
+        val current = db.tripDao().getTripById(currentId)!!
+        val result = hubEngine.finalizeTripFromHub(current, 4100.0)
+
+        assertFalse(result.success)
+        assertEquals(OfferState.EN_CURSO.name, db.tripDao().getTripById(currentId)?.state)
+        assertNull(db.tripDao().getTripById(currentId)?.actualCollectedFare)
+    }
+
+    @Test
     fun deterministicFifoQueuePersistsInRoomAndPromotesWithoutAutoStarting() = runBlocking {
         val baseTime = 1_700_000_000_000L
         val idA = repo.saveDetectedOffer(
