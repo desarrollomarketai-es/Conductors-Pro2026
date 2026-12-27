@@ -73,7 +73,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0A0F1E), Color(0xFF0F172A), Color(0xFF0A0F1E))
+                        listOf(Color(0xFF0D192D), Color(0xFF101D35), Color(0xFF0D192D))
                     )
                 )
         ) {

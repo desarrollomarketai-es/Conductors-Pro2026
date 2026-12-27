@@ -64,7 +64,7 @@ fun MoreScreen(viewModel: AppViewModel) {
                     ) {
                         Text(
                             text = "← Volver a Más",
-                            color = Color(0xFF38BDF8),
+                            color = Color(0xFFF59E0B),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable { currentSubSection = null }
@@ -87,7 +87,7 @@ fun MoreScreen(viewModel: AppViewModel) {
                     ) {
                         Text(
                             text = "← Volver a Más",
-                            color = Color(0xFF38BDF8),
+                            color = Color(0xFFF59E0B),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable { currentSubSection = null }
@@ -134,7 +134,7 @@ fun MoreScreen(viewModel: AppViewModel) {
                     title = "Ajustes de Costos y Preferencias",
                     subtitle = "Combustible, comisiones de plataformas (Uber, DiDi, Cabify) y metas",
                     icon = Icons.Default.Settings,
-                    accentColor = Color(0xFF38BDF8),
+                    accentColor = Color(0xFFF59E0B),
                     onClick = { currentSubSection = "settings" }
                 )
 
@@ -207,7 +207,7 @@ private fun SystemDiagnosticsCard(context: Context) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "ESTADO DEL SISTEMA Y PERMISOS",
-                color = Color(0xFF38BDF8),
+                color = Color(0xFFF59E0B),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black
             )

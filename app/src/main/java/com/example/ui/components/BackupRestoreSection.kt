@@ -528,7 +528,7 @@ fun BackupRestoreSection(viewModel: AppViewModel, lang: String) {
                     Button(
                         onClick = { requestRestore() },
                         enabled = !busy,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                     ) {
                         Text(t(lang, "Restaurar", "Restore", "Restaurar"), fontSize = 12.sp)
                     }
@@ -617,7 +617,7 @@ private fun SelectionButton(selected: Boolean, text: String, onClick: () -> Unit
         Button(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
         ) {
             Text(
                 text = text,
