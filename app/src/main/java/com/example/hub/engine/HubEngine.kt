@@ -34,7 +34,9 @@ import kotlinx.coroutines.sync.withLock
  * - Gestiona una cola concurrente de ofertas pendientes sin sobrescribir ni
  *   interrumpir viajes activos/en curso ni otras ofertas legítimas.
  */
-data class HubTripActionResult(val success: Boolean, val partial: Boolean = false)\n\nclass HubEngine private constructor(context: Context) {
+data class HubTripActionResult(val success: Boolean, val partial: Boolean = false)
+
+class HubEngine private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
