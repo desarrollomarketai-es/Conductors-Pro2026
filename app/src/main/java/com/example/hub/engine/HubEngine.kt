@@ -841,6 +841,16 @@ class HubEngine private constructor(context: Context) {
                         )
                         return@withLock
                     }
+                    val confirmedFare = collectedFare?.takeIf {
+                        it.isFinite() && it >= target.grossFare
+                    } ?: run {
+                        HubTrace.mark(
+                            "HUB_FINALIZE_FROM_HUD",
+                            trip.offerId.ifBlank { "row:${trip.id}" },
+                            "result" to "importe_cobrado_no_confirmado_o_inferior_al_ofrecido"
+                        )
+                        return@withLock
+                    }
 
                     val result = db.transitionTrip(
                         tripId = target.id,
@@ -849,7 +859,7 @@ class HubEngine private constructor(context: Context) {
                         actor = TripLifecycle.ACTOR_DRIVER,
                         isManual = true,
                         note = note,
-                        collectedFare = collectedFare,
+                        collectedFare = confirmedFare,
                         allowCorrection = false
                     )
                     if (result.isFailure) {
