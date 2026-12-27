@@ -127,8 +127,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         instanceRef = WeakReference(this)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.parseColor("#121620")),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.parseColor("#0F172A"))
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.parseColor("#101D35")),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.parseColor("#101D35"))
         )
 
         requestPostNotificationsIfNeeded()
@@ -244,7 +244,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
     Scaffold(
         topBar = {
             Surface(
-                color = Color(0xFF0F172A),
+                color = Color(0xFF101D35),
                 shadowElevation = 4.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -356,8 +356,8 @@ fun MainAppScaffold(viewModel: AppViewModel) {
         },
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xFF0F172A),
-                contentColor = Color(0xFF00C853)
+                containerColor = Color(0xFF101D35),
+                contentColor = Color(0xFFF59E0B)
             ) {
                 tabs.forEach { tab ->
                     val isSelected = selectedTab == tab.route
@@ -377,8 +377,8 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                         },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color.Black,
-                            selectedTextColor = Color(0xFF00C853),
-                            indicatorColor = Color(0xFF00C853),
+                            selectedTextColor = Color(0xFFF59E0B),
+                            indicatorColor = Color(0xFFF59E0B),
                             unselectedIconColor = Color(0xFF64748B),
                             unselectedTextColor = Color(0xFF64748B)
                         )
