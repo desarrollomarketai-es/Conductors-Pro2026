@@ -64,3 +64,5 @@ fun CalculadoraConductorTheme(
         content = content
     )
 }
+
+// HUB palette: navy foundation with amber primary actions.
