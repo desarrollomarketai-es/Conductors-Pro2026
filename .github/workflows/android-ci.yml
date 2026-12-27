@@ -44,8 +44,8 @@ jobs:
             echo "::endgroup::"
             exit 1
           fi
-      - name: Upload test reports on failure
-        if: failure()
+      - name: Upload unit test reports (always, for verifiable results)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: conductores-pro-unit-test-reports
