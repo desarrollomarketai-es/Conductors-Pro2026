@@ -775,6 +775,20 @@ class TripRepository(private val db: AppDatabase) {
     suspend fun routePointsForTrips(tripIds: List<Long>): List<TripRoutePoint> =
         if (tripIds.isEmpty()) emptyList() else routePointDao.getForTrips(tripIds)
 
+    /**
+     * Persiste un punto GPS solo si el viaje sigue EN_CURSO en la misma
+     * transacción que inserta el punto. Evita callbacks tardíos después del cierre.
+     */
+    suspend fun saveRoutePointIfTripInProgress(point: TripRoutePoint): Boolean = db.withTransaction {
+        if (point.tripId <= 0L) return@withTransaction false
+        val trip = dao.getTripById(point.tripId) ?: return@withTransaction false
+        if (OfferState.normalizeOrNull(trip.state) != OfferState.EN_CURSO) {
+            return@withTransaction false
+        }
+        routePointDao.insert(point)
+        true
+    }
+
     suspend fun saveRoutePoint(point: TripRoutePoint): Long =
         routePointDao.insert(point)
 
