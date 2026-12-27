@@ -475,7 +475,7 @@ fun SmartMapView(
 
     Card(
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1422)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.2.dp, Color(0xFF29415E)),
         modifier = modifier
             .fillMaxWidth()
@@ -486,7 +486,7 @@ fun SmartMapView(
                 .fillMaxSize()
                 .padding(6.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF070D18))
+                .background(Color(0xFF101D35))
         ) {
             AndroidView(
                 factory = { mapView },

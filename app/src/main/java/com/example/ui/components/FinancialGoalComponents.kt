@@ -130,7 +130,7 @@ fun FinancialGoalCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.2.dp, cardBorderColor),
         modifier = modifier
             .fillMaxWidth()
@@ -1238,7 +1238,7 @@ fun SetDailyGoalDialog(
     ) {
         Card(
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             border = BorderStroke(1.5.dp, Color(0xFF10B981).copy(alpha = 0.6f)),
             modifier = Modifier
                 .fillMaxWidth(0.95f)
