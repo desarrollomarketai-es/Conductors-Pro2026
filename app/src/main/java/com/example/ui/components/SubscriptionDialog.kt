@@ -236,7 +236,7 @@ fun SubscriptionDialog(
                 TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = Color(0xFF0F172A),
-                    contentColor = Color(0xFF00E676),
+                    contentColor = Color(0xFFF59E0B),
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
@@ -252,7 +252,7 @@ fun SubscriptionDialog(
                                 "💳 Mercado Pago",
                                 fontSize = 11.5.sp,
                                 fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selectedTab == 0) Color(0xFF00E676) else Color(0xFF94A3B8)
+                                color = if (selectedTab == 0) Color(0xFFF59E0B) else Color(0xFF94A3B8)
                             )
                         }
                     )

@@ -276,7 +276,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Surface(
                                     shape = RoundedCornerShape(4.dp),
-                                    color = Color(0xFF064E3B),
+                                    color = Color(0xFF1E293B),
                                     border = BorderStroke(1.dp, Color(0xFF00E676))
                                 ) {
                                     Text(
@@ -290,7 +290,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                             }
                             Text(
                                 text = "Desarrollado por MarketAi",
-                                color = Color(0xFF38BDF8),
+                                color = Color(0xFFF59E0B),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -301,7 +301,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = Color(0xFF064E3B),
-                            border = BorderStroke(1.dp, Color(0xFF00E676).copy(alpha = 0.7f)),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f)),
                             modifier = Modifier.clickable { showCopilotSheet = true }
                         ) {
                             Row(
@@ -311,7 +311,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                                 Icon(
                                     Icons.Default.RecordVoiceOver,
                                     contentDescription = "Abrir Copiloto",
-                                    tint = Color(0xFF00E676),
+                                    tint = Color(0xFFF59E0B),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -328,7 +328,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
                             color = Color(0xFF1E293B),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f)),
                             modifier = Modifier.clickable { viewModel.openHelpDialog() }
                         ) {
                             Row(
@@ -338,7 +338,7 @@ fun MainAppScaffold(viewModel: AppViewModel) {
                                 Icon(
                                     Icons.Default.HelpOutline,
                                     contentDescription = "Ayuda y FAQ",
-                                    tint = Color(0xFF38BDF8),
+                                    tint = Color(0xFFF59E0B),
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
