@@ -30,6 +30,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.android.controller.ServiceController
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.CopyOnWriteArrayList
@@ -42,6 +43,7 @@ class Phase2GpsRaceTest {
     private lateinit var db: AppDatabase
     private lateinit var prefs: PreferencesManager
     private lateinit var viewModelStore: ViewModelStore
+    private var gpsServiceController: ServiceController<TripLocationTrackingService>? = null
 
     @Before
     fun setUp() {
@@ -63,6 +65,8 @@ class Phase2GpsRaceTest {
         // Cada test crea ViewModels con collectors Eagerly; cancelarlos evita que
         // una instancia anterior siga sincronizando el servicio en el test siguiente.
         viewModelStore.clear()
+        gpsServiceController?.let { controller -> runCatching { controller.destroy() } }
+        gpsServiceController = null
         TripLocationTrackingService.stop(context)
         prefs.setGpsRecordingEnabled(false)
         prefs.setGpsTrackingPaused(false)
@@ -209,6 +213,14 @@ class Phase2GpsRaceTest {
         val startedIntent = shadowOf(context).nextStartedService
         assertNotNull(startedIntent)
         assertEquals(TripLocationTrackingService.ACTION_START_OR_SYNC, startedIntent.action)
+
+        // Robolectric solo registra el Intent en ShadowApplication: no ejecuta
+        // automáticamente el ciclo de vida del Service. Arrancarlo explícitamente
+        // hace que el test observe de verdad Room -> Coordinator -> estado GPS.
+        gpsServiceController = org.robolectric.Robolectric
+            .buildService(TripLocationTrackingService::class.java)
+            .create()
+            .startCommand(startedIntent, 0, 1)
 
         assertTrue(
             "Mientras exista el viaje aceptado, la pausa del conductor debe conservarse",
