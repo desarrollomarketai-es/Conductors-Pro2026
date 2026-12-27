@@ -165,9 +165,9 @@ class TripLocationTrackingService : Service() {
         if (observerJob?.isActive == true) return
         val dao = AppDatabase.getDatabase(applicationContext).tripDao()
         observerJob = serviceScope.launch {
-            // El proveedor GPS puede apagarse/encenderse sin modificar Room ni
-            // preferencias. Revalidamos periódicamente para reanudar solos cuando
-            // Android vuelve a ofrecer ubicación, sin exigir cerrar/abrir la app.
+            // Room puede emitir una instantánea anterior si una invalidación y una escritura
+            // concurrente se cruzan. Reconciliamos contra la DB con una cadencia corta;
+            // también detecta cambios del proveedor GPS sin depender de otra emisión.
             val providerRefresh = flow {
                 while (true) {
                     emit(Unit)
@@ -466,7 +466,7 @@ class TripLocationTrackingService : Service() {
 
     companion object {
         private const val TAG = "TripLocationService"
-        private const val PROVIDER_RECHECK_INTERVAL_MS = 15_000L
+        private const val PROVIDER_RECHECK_INTERVAL_MS = 1_000L
         const val CHANNEL_ID = "trip_location_tracking_channel"
         const val NOTIFICATION_ID = 4208
 
