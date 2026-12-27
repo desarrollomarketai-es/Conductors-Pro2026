@@ -242,6 +242,9 @@ class TripRepository(private val db: AppDatabase) {
         }
         // No fallback a ACTIVO: puede ser el siguiente viaje encadenado en espera.
         val row = inProgressCandidates.singleOrNull() ?: return null
+        val confirmedFare = actualCollectedFare?.takeIf {
+            it.isFinite() && it >= row.grossFare
+        } ?: return null
 
         return transitionTrip(
             tripId = row.id,
@@ -250,7 +253,7 @@ class TripRepository(private val db: AppDatabase) {
             actor = TripLifecycle.ACTOR_SYSTEM,
             isManual = false,
             note = note,
-            collectedFare = actualCollectedFare,
+            collectedFare = confirmedFare,
             allowCorrection = false
         )
     }
