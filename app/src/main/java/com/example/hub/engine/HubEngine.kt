@@ -34,7 +34,7 @@ import kotlinx.coroutines.sync.withLock
  * - Gestiona una cola concurrente de ofertas pendientes sin sobrescribir ni
  *   interrumpir viajes activos/en curso ni otras ofertas legítimas.
  */
-class HubEngine private constructor(context: Context) {
+data class HubTripActionResult(val success: Boolean, val partial: Boolean = false)\n\nclass HubEngine private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -816,177 +816,188 @@ class HubEngine private constructor(context: Context) {
         }
     }
 
-    fun finalizeTripFromHub(
+    suspend fun finalizeTripFromHub(
         trip: TripRecord,
         collectedFare: Double? = null,
         note: String = "Viaje finalizado desde HUB"
-    ) {
-        scope.launch {
-            dbWriteMutex.withLock {
-                try {
-                    val platform = HubPlatform.fromString(trip.platform)
-                    val activeRows = db.getActiveTripRows()
-                    val target = if (trip.id > 0L) {
-                        activeRows.firstOrNull { it.id == trip.id }
-                    } else {
-                        platform?.let { requested ->
-                            activeRows.filter { HubPlatform.fromString(it.platform) == requested }.singleOrNull()
-                        }
-                    }
-                    if (target == null) {
-                        HubTrace.mark(
-                            "HUB_FINALIZE_FROM_HUD",
-                            trip.offerId.ifBlank { "row:${trip.id}" },
-                            "result" to "viaje_ya_no_activo_o_no_encontrado"
-                        )
-                        return@withLock
-                    }
-                    if (TripLifecycle.normalizeState(target.state) != OfferState.EN_CURSO) {
-                        HubTrace.mark(
-                            "HUB_FINALIZE_FROM_HUD",
-                            trip.offerId.ifBlank { "row:${trip.id}" },
-                            "result" to "solo_se_puede_finalizar_el_viaje_en_curso",
-                            "state" to target.state
-                        )
-                        return@withLock
-                    }
-                    val confirmedFare = collectedFare?.takeIf {
-                        it.isFinite() && it >= target.grossFare
-                    } ?: run {
-                        HubTrace.mark(
-                            "HUB_FINALIZE_FROM_HUD",
-                            trip.offerId.ifBlank { "row:${trip.id}" },
-                            "result" to "importe_cobrado_no_confirmado_o_inferior_al_ofrecido"
-                        )
-                        return@withLock
-                    }
-
-                    val result = db.transitionTrip(
-                        tripId = target.id,
-                        toState = OfferState.FINALIZADO,
-                        source = TripLifecycle.SOURCE_HUD,
-                        actor = TripLifecycle.ACTOR_DRIVER,
-                        isManual = true,
-                        note = note,
-                        collectedFare = confirmedFare,
-                        allowCorrection = false
-                    )
-                    if (result.isFailure) {
-                        HubTrace.mark(
-                            "HUB_FINALIZE_FROM_HUD",
-                            trip.offerId.ifBlank { "row:${trip.id}" },
-                            "result" to "transicion_rechazada",
-                            "error" to (result.exceptionOrNull()?.message ?: "desconocido")
-                        )
-                        return@withLock
-                    }
-
-                    if (platform != null) {
-                        com.example.hub.detector.CaptureDispatcher.recordTripFinished(platform, System.currentTimeMillis())
-                    }
-
-                    // La confirmación del cobro cierra el viaje actual y promueve
-                    // exactamente el siguiente ACTIVO según FIFO, igual que Centro.
-                    val remainingRows = db.getActiveTripRows()
-                    val hasTripInProgress = remainingRows.any {
-                        TripLifecycle.normalizeState(it.state) == OfferState.EN_CURSO
-                    }
-                    if (!hasTripInProgress) {
-                        val nextQueued = TripLifecycle.activeTrips(remainingRows).firstOrNull {
-                            TripLifecycle.normalizeState(it.state) == OfferState.ACTIVO
-                        }
-                        if (nextQueued != null) {
-                            val promotion = db.transitionTrip(
-                                tripId = nextQueued.id,
-                                toState = OfferState.EN_CURSO,
-                                source = TripLifecycle.SOURCE_HUD,
-                                actor = TripLifecycle.ACTOR_SYSTEM,
-                                isManual = false,
-                                note = "Promoción FIFO tras confirmar el cobro del viaje #${target.id}",
-                                allowCorrection = false
-                            )
-                            if (promotion.isFailure) {
-                                HubTrace.mark(
-                                    "HUB_FIFO_PROMOTION",
-                                    nextQueued.offerId.ifBlank { "row:${nextQueued.id}" },
-                                    "result" to "error",
-                                    "error" to (promotion.exceptionOrNull()?.message ?: "desconocido")
-                                )
-                            }
-                        }
-                    }
-                    val remaining = runCatching {
-                        TripLifecycle.selectActiveTrip(db.getActiveTripRows())
-                    }.getOrNull()
-                    com.example.domain.MultiAppTripManager.releaseIndicatorsOnly(appContext, remaining)
-                    HubTrace.mark(
-                        "HUB_FINALIZE_FROM_HUD",
-                        trip.offerId.ifBlank { "row:${trip.id}" },
-                        "platform" to trip.platform,
-                        "result" to "ok",
-                        "tripId" to target.id
-                    )
-                } catch (error: Exception) {
-                    HubTrace.mark(
-                        "HUB_FINALIZE_FROM_HUD",
-                        trip.offerId.ifBlank { "row:${trip.id}" },
-                        "result" to "error",
-                        "message" to (error.message ?: error.javaClass.simpleName)
-                    )
+    ): HubTripActionResult = dbWriteMutex.withLock {
+        var tripFinalized = false
+        var fifoPromotionFailed = false
+        try {
+            val platform = HubPlatform.fromString(trip.platform)
+            val activeRows = db.getActiveTripRows()
+            val target = if (trip.id > 0L) {
+                activeRows.firstOrNull { it.id == trip.id }
+            } else {
+                platform?.let { requested ->
+                    activeRows.filter { HubPlatform.fromString(it.platform) == requested }.singleOrNull()
                 }
             }
+            if (target == null) {
+                HubTrace.mark(
+                    "HUB_FINALIZE_FROM_HUD",
+                    trip.offerId.ifBlank { "row:${trip.id}" },
+                    "result" to "viaje_ya_no_activo_o_no_encontrado"
+                )
+                return@withLock HubTripActionResult(success = false)
+            }
+            if (TripLifecycle.normalizeState(target.state) != OfferState.EN_CURSO) {
+                HubTrace.mark(
+                    "HUB_FINALIZE_FROM_HUD",
+                    trip.offerId.ifBlank { "row:${trip.id}" },
+                    "result" to "solo_se_puede_finalizar_el_viaje_en_curso",
+                    "state" to target.state
+                )
+                return@withLock HubTripActionResult(success = false)
+            }
+            val confirmedFare = collectedFare?.takeIf {
+                it.isFinite() && it >= target.grossFare
+            } ?: run {
+                HubTrace.mark(
+                    "HUB_FINALIZE_FROM_HUD",
+                    trip.offerId.ifBlank { "row:${trip.id}" },
+                    "result" to "importe_cobrado_no_confirmado_o_inferior_al_ofrecido"
+                )
+                return@withLock HubTripActionResult(success = false)
+            }
+
+            val result = db.transitionTrip(
+                tripId = target.id,
+                toState = OfferState.FINALIZADO,
+                source = TripLifecycle.SOURCE_HUD,
+                actor = TripLifecycle.ACTOR_DRIVER,
+                isManual = true,
+                note = note,
+                collectedFare = confirmedFare,
+                allowCorrection = false
+            )
+            if (result.isFailure) {
+                HubTrace.mark(
+                    "HUB_FINALIZE_FROM_HUD",
+                    trip.offerId.ifBlank { "row:${trip.id}" },
+                    "result" to "transicion_rechazada",
+                    "error" to (result.exceptionOrNull()?.message ?: "desconocido")
+                )
+                return@withLock HubTripActionResult(success = false)
+            }
+            tripFinalized = true
+
+            if (platform != null) {
+                CaptureDispatcher.recordTripFinished(platform, System.currentTimeMillis())
+            }
+
+            // Promover FIFO solo después de confirmar en Room el cierre del viaje actual.
+            val remainingRows = db.getActiveTripRows()
+            val hasTripInProgress = remainingRows.any {
+                TripLifecycle.normalizeState(it.state) == OfferState.EN_CURSO
+            }
+            if (!hasTripInProgress) {
+                val nextQueued = TripLifecycle.activeTrips(remainingRows).firstOrNull {
+                    TripLifecycle.normalizeState(it.state) == OfferState.ACTIVO
+                }
+                if (nextQueued != null) {
+                    val promotion = db.transitionTrip(
+                        tripId = nextQueued.id,
+                        toState = OfferState.EN_CURSO,
+                        source = TripLifecycle.SOURCE_HUD,
+                        actor = TripLifecycle.ACTOR_SYSTEM,
+                        isManual = false,
+                        note = "Promoción FIFO tras confirmar el cobro del viaje #${target.id}",
+                        allowCorrection = false
+                    )
+                    if (promotion.isFailure) {
+                        fifoPromotionFailed = true
+                        HubTrace.mark(
+                            "HUB_FIFO_PROMOTION",
+                            nextQueued.offerId.ifBlank { "row:${nextQueued.id}" },
+                            "result" to "error",
+                            "error" to (promotion.exceptionOrNull()?.message ?: "desconocido")
+                        )
+                    }
+                }
+            }
+            val remaining = runCatching {
+                TripLifecycle.selectActiveTrip(db.getActiveTripRows())
+            }.getOrNull()
+            com.example.domain.MultiAppTripManager.releaseIndicatorsOnly(appContext, remaining)
+            HubTrace.mark(
+                "HUB_FINALIZE_FROM_HUD",
+                trip.offerId.ifBlank { "row:${trip.id}" },
+                "platform" to trip.platform,
+                "result" to if (fifoPromotionFailed) "finalizado_fifo_error" else "ok",
+                "tripId" to target.id
+            )
+            HubTripActionResult(success = true, partial = fifoPromotionFailed)
+        } catch (error: Exception) {
+            HubTrace.mark(
+                "HUB_FINALIZE_FROM_HUD",
+                trip.offerId.ifBlank { "row:${trip.id}" },
+                "result" to "error",
+                "message" to (error.message ?: error.javaClass.simpleName)
+            )
+            HubTripActionResult(success = false, partial = tripFinalized)
         }
     }
 
-    fun notAssignedTripFromHub(
+    suspend fun notAssignedTripFromHub(
         trip: TripRecord,
         note: String = "No asignado reportado desde HUB"
-    ) {
-        scope.launch {
-            dbWriteMutex.withLock {
-                try {
-                    if (trip.id > 0L) {
-                        db.transitionTrip(
-                            tripId = trip.id,
-                            toState = OfferState.NO_ASIGNADA,
-                            source = TripLifecycle.SOURCE_HUD,
-                            actor = TripLifecycle.ACTOR_DRIVER,
-                            isManual = true,
-                            note = note,
-                            allowCorrection = true
-                        )
-                    }
-                    val remaining = runCatching { db.getActiveTripRows().firstOrNull() }.getOrNull()
-                    com.example.domain.MultiAppTripManager.releaseIndicatorsOnly(appContext, remaining)
-                    HubTrace.mark("HUB_NOT_ASSIGNED_FROM_HUD", trip.offerId.ifBlank { "row:${trip.id}" }, "platform" to trip.platform)
-                } catch (_: Exception) {}
-            }
+    ): HubTripActionResult = dbWriteMutex.withLock {
+        try {
+            if (trip.id <= 0L) return@withLock HubTripActionResult(success = false)
+            val transition = db.transitionTrip(
+                tripId = trip.id,
+                toState = OfferState.NO_ASIGNADA,
+                source = TripLifecycle.SOURCE_HUD,
+                actor = TripLifecycle.ACTOR_DRIVER,
+                isManual = true,
+                note = note,
+                allowCorrection = true
+            )
+            if (transition.isFailure) return@withLock HubTripActionResult(success = false)
+            val remaining = db.getActiveTripRows().firstOrNull()
+            com.example.domain.MultiAppTripManager.releaseIndicatorsOnly(appContext, remaining)
+            HubTrace.mark("HUB_NOT_ASSIGNED_FROM_HUD", trip.offerId.ifBlank { "row:${trip.id}" }, "platform" to trip.platform)
+            HubTripActionResult(success = true)
+        } catch (error: Exception) {
+            HubTrace.mark(
+                "HUB_NOT_ASSIGNED_FROM_HUD",
+                trip.offerId.ifBlank { "row:${trip.id}" },
+                "result" to "error",
+                "message" to (error.message ?: error.javaClass.simpleName)
+            )
+            HubTripActionResult(success = false)
         }
     }
 
-    fun cancelTripFromHub(
+    suspend fun cancelTripFromHub(
         trip: TripRecord,
         note: String = "Viaje cancelado desde HUB"
-    ) {
-        scope.launch {
-            dbWriteMutex.withLock {
-                try {
-                    if (trip.id > 0L) {
-                        db.transitionTrip(
-                            tripId = trip.id,
-                            toState = OfferState.CANCELADA,
-                            source = TripLifecycle.SOURCE_HUD,
-                            actor = TripLifecycle.ACTOR_DRIVER,
-                            isManual = true,
-                            note = note,
-                            allowCorrection = true
-                        )
-                    }
-                    val remaining = runCatching { db.getActiveTripRows().firstOrNull() }.getOrNull()
-                    com.example.domain.MultiAppTripManager.releaseIndicatorsOnly(appContext, remaining)
-                    HubTrace.mark("HUB_CANCEL_FROM_HUD", trip.offerId.ifBlank { "row:${trip.id}" }, "platform" to trip.platform)
-                } catch (_: Exception) {}
-            }
+    ): HubTripActionResult = dbWriteMutex.withLock {
+        try {
+            if (trip.id <= 0L) return@withLock HubTripActionResult(success = false)
+            val transition = db.transitionTrip(
+                tripId = trip.id,
+                toState = OfferState.CANCELADA,
+                source = TripLifecycle.SOURCE_HUD,
+                actor = TripLifecycle.ACTOR_DRIVER,
+                isManual = true,
+                note = note,
+                allowCorrection = true
+            )
+            if (transition.isFailure) return@withLock HubTripActionResult(success = false)
+            val remaining = db.getActiveTripRows().firstOrNull()
+            com.example.domain.MultiAppTripManager.releaseIndicatorsOnly(appContext, remaining)
+            HubTrace.mark("HUB_CANCEL_FROM_HUD", trip.offerId.ifBlank { "row:${trip.id}" }, "platform" to trip.platform)
+            HubTripActionResult(success = true)
+        } catch (error: Exception) {
+            HubTrace.mark(
+                "HUB_CANCEL_FROM_HUD",
+                trip.offerId.ifBlank { "row:${trip.id}" },
+                "result" to "error",
+                "message" to (error.message ?: error.javaClass.simpleName)
+            )
+            HubTripActionResult(success = false)
         }
     }
 
