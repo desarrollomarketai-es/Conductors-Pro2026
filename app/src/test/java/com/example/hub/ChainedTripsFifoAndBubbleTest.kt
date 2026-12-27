@@ -193,7 +193,12 @@ class ChainedTripsFifoAndBubbleTest {
         )
         repo.transitionTrip(queuedId, OfferState.ACTIVO.name, isManual = true)
 
-        val result = repo.finalizeLatestActiveTrip(platform = "Uber")
+        // Simula que el conductor ya confirmó el cobro por el importe ofrecido.
+        // Sin importe confirmado, finalizeLatestActiveTrip debe devolver null.
+        val result = repo.finalizeLatestActiveTrip(
+            actualCollectedFare = 4000.0,
+            platform = "Uber"
+        )
         assertNotNull(result)
         assertEquals(inProgressId, result?.getOrNull()?.trip?.id)
         assertEquals(OfferState.FINALIZADO.name, db.tripDao().getTripById(inProgressId)?.state)
