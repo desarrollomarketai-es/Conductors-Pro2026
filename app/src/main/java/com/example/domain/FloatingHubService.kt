@@ -779,21 +779,21 @@ object UnifiedFloatingHubController {
                         else ->
                             showToast("No se pudo finalizar el viaje. Sigue pendiente; volvé a intentarlo.")
                     }
-                    renderNow()
+                    mainHandler.post { renderNow() }
                 }
             },
             onNotAssignedTrip = { trip ->
                 ioScope.launch {
                     val result = HubEngine.getInstance(ctx).notAssignedTripFromHub(trip)
                     showToast(if (result.success) "Marcado como no asignado" else "No se pudo registrar como no asignado.")
-                    renderNow()
+                    mainHandler.post { renderNow() }
                 }
             },
             onCancelTrip = { trip ->
                 ioScope.launch {
                     val result = HubEngine.getInstance(ctx).cancelTripFromHub(trip)
                     showToast(if (result.success) "Viaje cancelado" else "No se pudo cancelar el viaje.")
-                    renderNow()
+                    mainHandler.post { renderNow() }
                 }
             },
             onOpenGps = { trip ->
