@@ -218,9 +218,9 @@ class Phase2GpsRaceTest {
         // automáticamente el ciclo de vida del Service. Arrancarlo explícitamente
         // hace que el test observe de verdad Room -> Coordinator -> estado GPS.
         gpsServiceController = org.robolectric.Robolectric
-            .buildService(TripLocationTrackingService::class.java)
+            .buildService(TripLocationTrackingService::class.java, startedIntent)
             .create()
-            .startCommand(startedIntent, 0, 1)
+            .startCommand(0, 1)
 
         assertTrue(
             "Mientras exista el viaje aceptado, la pausa del conductor debe conservarse",
