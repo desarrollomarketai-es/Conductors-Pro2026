@@ -268,7 +268,7 @@ class UnifiedFloatingHubView(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F00F172A"))
+                setColor(Color.parseColor("#F0101D35"))
                 cornerRadius = dp(28).toFloat()
                 setStroke(dp(2), if (offer != null && active == null) decisionColor(offer) else accent)
             }
@@ -309,7 +309,7 @@ class UnifiedFloatingHubView(
                 ).apply {
                     marginStart = dp(6)
                 }
-                setTextColor(Color.parseColor("#00E676"))
+                setTextColor(Color.parseColor("#F59E0B"))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                 typeface = Typeface.MONOSPACE
                 text = String.format(Locale.US, "%02d:%02d", elapsed / 60, elapsed % 60)
@@ -381,7 +381,7 @@ class UnifiedFloatingHubView(
             setPadding(padH, padV, padH, padV)
             layoutParams = LinearLayout.LayoutParams(cardWidth, LinearLayout.LayoutParams.WRAP_CONTENT)
             background = GradientDrawable().apply {
-                setColor(if (currentConfig.hudNightModeEnabled) Color.parseColor("#F509090B") else Color.parseColor("#F20F172A"))
+                setColor(if (currentConfig.hudNightModeEnabled) Color.parseColor("#F7101D35") else Color.parseColor("#F2101D35"))
                 cornerRadius = dp(18).toFloat()
                 setStroke(dp(3), statusColor)
             }
@@ -633,7 +633,7 @@ class UnifiedFloatingHubView(
             btnRow.addView(
                 buildActionButton(
                     label = "ACEPTAR",
-                    bgColor = Color.parseColor("#00C853"),
+                    bgColor = Color.parseColor("#F59E0B"),
                     textColor = Color.BLACK,
                     weight = 1.15f,
                     marginEndDp = 6,
@@ -765,7 +765,7 @@ class UnifiedFloatingHubView(
             setPadding(dp(14), dp(12), dp(14), dp(12))
             layoutParams = LinearLayout.LayoutParams(cardWidth, LinearLayout.LayoutParams.WRAP_CONTENT)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F70B1320"))
+                setColor(Color.parseColor("#F7101D35"))
                 cornerRadius = dp(18).toFloat()
                 setStroke(dp(2), Color.parseColor("#00E676"))
             }

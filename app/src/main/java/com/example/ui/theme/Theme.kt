@@ -11,10 +11,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = EmeraldGreen,
-    onPrimary = Color.Black,
-    primaryContainer = EmeraldGreenDark,
-    onPrimaryContainer = Color.White,
+    primary = MarginalOrange,
+    onPrimary = NightNavy,
+    primaryContainer = Color(0xFF7C4A03),
+    onPrimaryContainer = Color(0xFFFFE0B2),
     secondary = Slate700,
     onSecondary = Color.White,
     background = SurfaceDark,
@@ -26,10 +26,10 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = EmeraldGreenDark,
+    primary = Color(0xFFD97706),
     onPrimary = Color.White,
-    primaryContainer = EmeraldGreenLight,
-    onPrimaryContainer = EmeraldGreenDark,
+    primaryContainer = Color(0xFFFFE0B2),
+    onPrimaryContainer = Color(0xFF7C2D12),
     secondary = Slate600,
     onSecondary = Color.White,
     background = Slate50,

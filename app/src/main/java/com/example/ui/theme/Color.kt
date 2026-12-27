@@ -6,6 +6,7 @@ val EmeraldGreen = Color(0xFF00C853)
 val EmeraldGreenDark = Color(0xFF009624)
 val EmeraldGreenLight = Color(0xFFB9F6CA)
 
+val NightNavy = Color(0xFF101D35)
 val Slate900 = Color(0xFF0F172A)
 val Slate800 = Color(0xFF1E293B)
 val Slate700 = Color(0xFF334155)
