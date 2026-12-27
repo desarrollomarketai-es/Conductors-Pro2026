@@ -1293,24 +1293,7 @@ private fun TripCard(
                                 onTransition(OfferState.EXPIRADA.name, null, "Oferta expirada")
                             }
                         }
-                        OfferState.ACTIVO -> {
-                            ActionChip("Finalizar", Color(0xFF00E676), onFinalize)
-                            ActionChip("NO ASIGNADO", Color(0xFFF97316)) {
-                                onTransition(OfferState.NO_ASIGNADA.name, null, "No se asignó")
-                            }
-                            ActionChip("Cancelado", Color(0xFFEF4444)) {
-                                onTransition(OfferState.CANCELADA.name, null, "Cancelado después de aceptar")
-                            }
-                        }
-                        OfferState.EN_CURSO -> {
-                            ActionChip("Finalizar", Color(0xFF00E676), onFinalize)
-                            ActionChip("NO ASIGNADO", Color(0xFFF97316)) {
-                                onTransition(OfferState.NO_ASIGNADA.name, null, "No se asignó")
-                            }
-                            ActionChip("Cancelado", Color(0xFFEF4444)) {
-                                onTransition(OfferState.CANCELADA.name, null, "Cancelado en curso")
-                            }
-                        }
+                        OfferState.ACTIVO, OfferState.EN_CURSO -> Unit
                         OfferState.FINALIZADO -> {
                             ActionChip("Confirmar cobro", Color(0xFF38BDF8), onCollect)
                         }
@@ -1318,7 +1301,11 @@ private fun TripCard(
                     }
                 }
                 ActionChip("Historial", Color(0xFF64748B), onHistory)
-                ActionChip("Corregir", Color(0xFF64748B), onCorrect)
+                if (OfferState.normalizeOrNull(trip.state) != OfferState.ACTIVO &&
+                    OfferState.normalizeOrNull(trip.state) != OfferState.EN_CURSO
+                ) {
+                    ActionChip("Corregir", Color(0xFF64748B), onCorrect)
+                }
             }
         }
     }
