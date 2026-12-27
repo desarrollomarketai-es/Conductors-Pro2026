@@ -1001,6 +1001,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         observations: String? = null,
         onResult: ((Result<TripRecord>) -> Unit)? = null
     ) {
+        val currentState = com.example.hub.model.OfferState.normalizeOrNull(trip.state)
+        if (currentState != com.example.hub.model.OfferState.EN_CURSO) {
+            onResult?.invoke(Result.failure(IllegalStateException("Solo se puede finalizar el viaje que está EN CURSO.")))
+            return
+        }
+        val confirmedFare = collectedFare
+        if (confirmedFare == null || !confirmedFare.isFinite() || confirmedFare < trip.grossFare) {
+            onResult?.invoke(Result.failure(IllegalArgumentException("Confirmá un importe igual o superior al ofrecido.")))
+            return
+        }
         viewModelScope.launch {
             val result = tripRepository.transitionTrip(
                 tripId = trip.id,
@@ -1009,10 +1019,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 actor = com.example.hub.engine.TripLifecycle.ACTOR_DRIVER,
                 isManual = true,
                 note = "Finalizado desde Mini HUB",
-                collectedFare = collectedFare,
-                // Permite cerrar un ACEPTADA del que no se registró "en viaje",
-                // siempre por una acción explícita del conductor.
-                allowCorrection = true,
+                collectedFare = confirmedFare,
+                allowCorrection = false,
                 distanceKm = distanceKm,
                 durationMinutes = durationMinutes,
                 observations = observations
