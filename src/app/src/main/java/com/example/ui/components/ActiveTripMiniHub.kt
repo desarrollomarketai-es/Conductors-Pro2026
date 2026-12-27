@@ -413,7 +413,7 @@ private fun FinishTripDialog(
     onConfirm: (Double?, Double?, Double?, String?) -> Unit
 ) {
     var collected by remember(trip.id) {
-        mutableStateOf(trip.actualCollectedFare?.toString() ?: "")
+        mutableStateOf(trip.grossFare.toString())
     }
     var distance by remember(trip.id) {
         mutableStateOf(trip.distanceKm.takeIf { it > 0.0 }?.toString() ?: "")
@@ -424,6 +424,8 @@ private fun FinishTripDialog(
     var observations by remember(trip.id) { mutableStateOf("") }
 
     fun number(raw: String): Double? = raw.trim().replace(',', '.').toDoubleOrNull()
+    val collectedAmount = number(collected)
+    val isCollectedValid = collectedAmount != null && collectedAmount.isFinite() && collectedAmount >= trip.grossFare
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -436,7 +438,7 @@ private fun FinishTripDialog(
                     fontSize = 12.sp
                 )
                 Text(
-                    "Solo se cuentan como realizados los viajes finalizados. Los datos de abajo son opcionales.",
+                    "Confirmá el importe realmente cobrado para finalizar el viaje.",
                     color = Color(0xFF94A3B8),
                     fontSize = 11.sp
                 )
@@ -444,11 +446,14 @@ private fun FinishTripDialog(
                     value = collected,
                     onValueChange = { collected = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
                     label = { Text("Importe cobrado (${config.currencySymbol})") },
-                    placeholder = { Text("Vacío = completar después") },
+                    placeholder = { Text("Importe cobrado") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (!isCollectedValid) {
+                    Text("El importe cobrado debe ser igual o superior al ofrecido.", color = Color(0xFFFCA5A5), fontSize = 11.sp)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = distance,
@@ -479,9 +484,10 @@ private fun FinishTripDialog(
         },
         confirmButton = {
             Button(
+                enabled = isCollectedValid,
                 onClick = {
                     onConfirm(
-                        number(collected),
+                        collectedAmount,
                         number(distance),
                         number(duration),
                         observations.trim().ifBlank { null }
