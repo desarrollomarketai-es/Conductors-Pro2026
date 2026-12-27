@@ -5,6 +5,7 @@ import com.example.data.repository.TripIntegrity
 import com.example.hub.engine.TripLifecycle
 import com.example.hub.engine.TripStateManager
 import com.example.hub.model.OfferState
+import com.example.domain.analytics.sumConfirmedCollectedFares
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -192,4 +193,11 @@ class TripLifecycleRulesTest {
         assertEquals(3000.0, finished.grossFare, 0.0)
         assertEquals(3_000L, finished.finalizedAt)
     }
+
+    @Test
+    fun vehicleCostRevenueCountsOnlyDriverConfirmedCollections() {
+        assertEquals(5_200.0, sumConfirmedCollectedFares(listOf(5_200.0, null, -10.0)), 0.0)
+        assertEquals(0.0, sumConfirmedCollectedFares(listOf(null, null)), 0.0)
+    }
+
 }
