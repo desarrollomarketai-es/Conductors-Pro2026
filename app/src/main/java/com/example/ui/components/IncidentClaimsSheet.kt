@@ -131,7 +131,7 @@ fun IncidentClaimsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0F172A),
+        containerColor = Color(0xFF1E293B),
         contentColor = Color.White
     ) {
         Column(
@@ -402,7 +402,7 @@ fun IncidentClaimsSheet(
                                 Toast.makeText(context, "✅ Incidente guardado", Toast.LENGTH_SHORT).show()
                                 showCreateForm = false
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853), contentColor = Color.Black),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B), contentColor = Color.Black),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("save_incident_button")

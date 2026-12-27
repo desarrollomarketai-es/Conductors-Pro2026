@@ -191,7 +191,7 @@ fun CopilotSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF0F172A),
+        containerColor = Color(0xFF1E293B),
         contentColor = Color.White
     ) {
         Column(
