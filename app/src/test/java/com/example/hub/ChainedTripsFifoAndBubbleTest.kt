@@ -88,7 +88,7 @@ class ChainedTripsFifoAndBubbleTest {
         assertFalse(result.partial)
         val finalized = db.tripDao().getTripById(currentId)!!
         assertEquals(OfferState.FINALIZADO.name, finalized.state)
-        assertEquals(4300.0, finalized.actualCollectedFare, 0.01)
+        assertEquals(4300.0, finalized.actualCollectedFare!!, 0.01)
 
         // La promoción ocurre únicamente después del commit del cierre actual.
         assertEquals(OfferState.EN_CURSO.name, db.tripDao().getTripById(queuedId)?.state)
