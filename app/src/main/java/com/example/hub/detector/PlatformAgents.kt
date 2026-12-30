@@ -564,6 +564,11 @@ object CaptureDispatcher {
     private val lastDispatchByScreen = LinkedHashMap<String, Long>()
     private const val DUPLICATE_SCREEN_INTERVAL_MS = 3_500L
 
+    /** Limpia el throttle entre pruebas; no se expone al flujo de producción. */
+    internal fun resetDispatchThrottleForTests() {
+        synchronized(dispatchLock) { lastDispatchByScreen.clear() }
+    }
+
     private fun claimDispatch(rawText: String, platform: HubPlatform, now: Long): Boolean =
         synchronized(dispatchLock) {
             // La misma oferta puede llegar desde Accessibility con el paquete nativo
