@@ -64,11 +64,11 @@ class HubEndToEndVerificationTest {
     }
 
     @Test
-    fun testCaptureDispatcherRoutesAndDeduplicatesAcrossSources() {
+    fun testCaptureDispatcherSuppressesSameFrameAcrossDifferentSources() {
         val uberText = "UberX\n$ 4.500\n5 min (1.5 km)\n12 min (4.5 km)\nPalermo\nRetiro\nToca para aceptar"
         val obsA11y = CaptureDispatcher.dispatch(uberText, "com.ubercab.driver", CaptureMethod.ACCESSIBILITY)
             as? AgentObservation.OfferObserved
-        val obsOcr = CaptureDispatcher.dispatch(uberText, "com.ubercab.driver", CaptureMethod.OCR)
+        val obsOcr = CaptureDispatcher.dispatch(uberText, "screen_capture_ocr", CaptureMethod.OCR)
             as? AgentObservation.OfferObserved
 
         assertNotNull(obsA11y)
