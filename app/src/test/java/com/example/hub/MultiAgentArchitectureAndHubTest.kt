@@ -70,6 +70,15 @@ class MultiAgentArchitectureAndHubTest {
         assertEquals(HubPlatform.CABIFY, cabifyObs!!.platform)
         assertEquals(6400.0, cabifyObs.grossFare, 0.01)
 
+        val uberObs = CaptureDispatcher.dispatch(
+            rawText = "UberX\n$ 4.800\n5 min (1.4 km)\n14 min (4.6 km)\nToca para aceptar",
+            sourcePackage = "com.ubercab.driver",
+            captureMethod = CaptureMethod.ACCESSIBILITY
+        ) as? AgentObservation.OfferObserved
+        assertNotNull("UberAgent debe reconocer su oferta", uberObs)
+        assertEquals(HubPlatform.UBER, uberObs!!.platform)
+        assertEquals(4800.0, uberObs.grossFare, 0.01)
+
         val crossDidiObs = CaptureDispatcher.dispatch(
             rawText = "DiDi Express\n$ 5.100\n4 min (1.1 km)\n11 min (3.8 km)\nAceptar por $5.100",
             sourcePackage = "screen_capture_ocr",
