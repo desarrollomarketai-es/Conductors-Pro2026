@@ -555,9 +555,14 @@ class HubEngine private constructor(context: Context) {
             } else {
                 _currentOffer.value ?: tripRecord?.toHubOffer()
             }
-            if (candidate == null || candidate.id in acceptingOfferIds) {
+            if (candidate == null ||
+                candidate.id in acceptingOfferIds ||
+                candidate.id in rejectingOfferIds
+            ) {
                 null
             } else {
+                // Aceptación y rechazo compiten por la misma identidad. El primer
+                // callback que toma el lock gana; el opuesto tardío no puede revertirlo.
                 acceptingOfferIds.add(candidate.id)
                 candidate
             }
@@ -1021,7 +1026,11 @@ class HubEngine private constructor(context: Context) {
             } else {
                 _currentOffer.value
             }
-            if (candidate == null || candidate.id in rejectingOfferIds || candidate.id in acceptingOfferIds) {
+            if (candidate == null ||
+                candidate.id in rejectingOfferIds ||
+                candidate.id in acceptingOfferIds ||
+                OfferState.normalize(candidate.state, OfferState.DETECTADA) != OfferState.DETECTADA
+            ) {
                 null
             } else {
                 rejectingOfferIds.add(candidate.id)
@@ -1087,39 +1096,24 @@ class HubEngine private constructor(context: Context) {
                     state = OfferState.DETECTADA.name,
                     offerState = OfferState.DETECTADA.name
                 )
-                restorePendingOfferAtPosition(offer.copy(state = OfferState.DETECTADA), record, queuedPosition)
-            }
-            synchronized(pendingLock) { rejectingOfferIds.remove(offer.id) }
-            HubTrace.mark(
-                "HUB_REJECT",
-                offer.id,
-                "result" to if (ok) "ok" else "persistencia_fallida_oferta_conservada",
-                "rowRejected" to ok
-            )
-        }
-        return true
-    }
-
-    fun rejectOfferFromHub(trip: TripRecord): Boolean {
+                restorePendingOfferAtPosition(offer.copy(s    fun rejectOfferFromHub(trip: TripRecord): Boolean {
+        // El callback de una ventana puede llegar tarde: nunca debe rechazar una
+        // oferta que ya fue aceptada ni mutar el estado en memoria por fuera del
+        // camino serializado de rejectOffer().
         val offerRef = trip.hubOfferId.ifBlank { trip.offerId }
-        val targetOffer = resolveOfferForRecord(trip, offerRef)
-        deduplicator.markRejected(targetOffer)
-        offerRepository.updateOfferState(
-            targetOffer.id,
-            TripStateManager.transition(targetOffer.state, OfferState.RECHAZADA)
-        )
-        removeMatchingPendingOffer(targetOffer)
-        scope.launch {
-            val ok = dbWriteMutex.withLock {
-                try {
-                    db.markOfferRejected(offerRef, trip.id)
-                } catch (_: Exception) {
-                    false
-                }
+            .takeIf { it.isNotBlank() }
+            ?: run {
+                HubTrace.mark("HUB_REJECT_FROM_HUD", null, "result" to "identidad_vacia")
+                return false
             }
-            HubTrace.mark("HUB_REJECT_FROM_HUD", offerRef.ifBlank { "row:${trip.id}" }, "rowRejected" to ok)
-        }
-        return true
+        val rejected = rejectOffer(offerRef)
+        HubTrace.mark(
+            "HUB_REJECT_FROM_HUD",
+            offerRef,
+            "result" to if (rejected) "delegado_a_rechazo_atomico" else "ignorado_por_estado_o_decision_previa",
+            "rowId" to trip.id
+        )
+        return rejected
     }
 
     fun expireOfferFromHub(trip: TripRecord) {
