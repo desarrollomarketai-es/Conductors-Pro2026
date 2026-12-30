@@ -131,8 +131,11 @@ class HubEngine private constructor(context: Context) {
                 null
             }
             is AgentObservation.AcceptanceRequested -> {
-                acceptOffer(
-                    offerId = obs.offerRef,
+                // Nunca resolver una aceptación sin referencia contra currentOffer global:
+                // la plataforma debe coincidir y, si falta ID, debe existir una única pendiente.
+                acceptPendingOfferForPlatform(
+                    platform = obs.platform,
+                    offerRef = obs.offerRef,
                     source = obs.source,
                     actor = TripLifecycle.ACTOR_DRIVER,
                     isManual = true,
