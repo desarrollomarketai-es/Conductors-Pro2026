@@ -113,6 +113,8 @@ class HubEndToEndVerificationTest {
         assertEquals(OfferState.ACTIVO, TripStateManager.transition(OfferState.DETECTADA, OfferState.ACTIVO))
         assertEquals(OfferState.EN_CURSO, TripStateManager.transition(OfferState.ACTIVO, OfferState.EN_CURSO))
         assertEquals(OfferState.FINALIZADO, TripStateManager.transition(OfferState.EN_CURSO, OfferState.FINALIZADO))
+        // Un callback tardío de rechazo nunca debe degradar una oferta ya aceptada.
+        assertEquals(OfferState.ACTIVO, TripStateManager.transition(OfferState.ACTIVO, OfferState.RECHAZADA))
         // Una oferta rechazada o finalizada no puede volver a aceptarse ni pasar a EN_CURSO
         assertEquals(OfferState.RECHAZADA, TripStateManager.transition(OfferState.RECHAZADA, OfferState.ACTIVO))
         assertEquals(OfferState.FINALIZADO, TripStateManager.transition(OfferState.FINALIZADO, OfferState.EN_CURSO))
