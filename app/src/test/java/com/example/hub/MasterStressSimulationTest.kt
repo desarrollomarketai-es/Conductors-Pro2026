@@ -381,7 +381,7 @@ class MasterStressSimulationTest {
         assertEquals(fullStats.completed, dedupStats.completed)
         assertEquals(fullStats.earnings.confirmed, dedupStats.earnings.confirmed, 0.001)
 
-        println("=== TRAZABILIDAD Y RESULTADOS REALES — 500 OPERACIONES ===")
+        println("=== TRAZABILIDAD Y RESULTADOS REALES — 400 OPERACIONES ===")
         println("Operaciones persistidas: ${allRows.size}")
         println("Finalizados: ${completedRows.size}")
         println("Rechazados: ${rejectedRows.size}")
