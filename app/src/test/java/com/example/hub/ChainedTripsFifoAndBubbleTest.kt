@@ -95,6 +95,64 @@ class ChainedTripsFifoAndBubbleTest {
     }
 
     @Test
+    fun repeatedLateRejectsCannotOverwriteAcceptedOfferOrRemoveNextPendingOffer() = runBlocking {
+        val now = System.currentTimeMillis()
+        val acceptedId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "Uber",
+                grossFare = 5000.0,
+                origin = "Palermo",
+                destination = "Retiro",
+                offerId = "duplicate-window-accepted",
+                hubOfferId = "duplicate-window-accepted",
+                timestamp = now
+            )
+        )
+        val nextId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "Uber",
+                grossFare = 6200.0,
+                origin = "Retiro",
+                destination = "Belgrano",
+                offerId = "duplicate-window-next",
+                hubOfferId = "duplicate-window-next",
+                timestamp = now + 1L
+            )
+        )
+
+        assertTrue(
+            repo.transitionTrip(
+                tripId = acceptedId,
+                toState = OfferState.ACTIVO.name,
+                source = TripLifecycle.SOURCE_HUD,
+                actor = TripLifecycle.ACTOR_DRIVER,
+                isManual = true,
+                note = "Aceptada desde HUB"
+            ).isSuccess
+        )
+
+        // Simula las ventanas duplicadas que entregan callbacks RECHAZAR tardíos.
+        repeat(10) {
+            assertFalse(
+                repo.markOfferRejectedByIdOrRow(
+                    offerId = "duplicate-window-accepted",
+                    tripId = acceptedId
+                )
+            )
+        }
+
+        val accepted = db.tripDao().getTripById(acceptedId)!!
+        val next = db.tripDao().getTripById(nextId)!!
+        assertEquals(OfferState.ACTIVO.name, accepted.state)
+        assertTrue(accepted.wasAccepted)
+        assertEquals(OfferState.DETECTADA.name, next.state)
+        assertFalse(next.wasAccepted)
+        assertEquals(2, repo.getAllTripsList().count {
+            it.hubOfferId == "duplicate-window-accepted" || it.hubOfferId == "duplicate-window-next"
+        })
+    }
+
+    @Test
     fun hubConfirmationRejectsFareBelowOfferAndKeepsTripInProgress() = runBlocking {
         val now = System.currentTimeMillis()
         val currentId = repo.saveDetectedOffer(
