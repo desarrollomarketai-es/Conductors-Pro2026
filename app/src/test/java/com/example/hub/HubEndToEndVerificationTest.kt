@@ -136,7 +136,7 @@ class HubEndToEndVerificationTest {
     @Test
     fun testSimultaneousPlatformOffersDoNotDropDifferentPlatforms() {
         val didiText = "DiDi Express\n$ 3.800\n4 min (1.2 km)\n10 min (4.0 km)\nAceptar"
-        val uberText = "UberX\n$ 4.500\n5 min (1.5 km)\n12 min (4.5 km)\nToca para aceptar\nNueva captura de prueba 2"
+        val uberText = "UberX\n$ 4.601\n5 min (1.5 km)\n12 min (4.5 km)\nToca para aceptar"
         val cabifyText = "Cabify Plus\n$ 5.200\n8 min · 3.4 km\nAceptar"
 
         val obs1 = CaptureDispatcher.dispatch(didiText, "com.didiglobal.driver", CaptureMethod.ACCESSIBILITY)
