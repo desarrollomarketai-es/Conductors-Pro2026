@@ -342,6 +342,13 @@ class HubEngine private constructor(context: Context) {
         }
     }
 
+    /**
+     * Puerta de admisión única para todas las fuentes (Accessibility/OCR/agentes).
+     * La validación + deduplicación + alta en cola se ejecutan en una sección
+     * serializada: dos fuentes simultáneas no pueden admitir la misma oferta.
+     * La UI solo se solicita después de que esta admisión devuelve una oferta.
+     */
+    @Synchronized
     private fun handleOfferObserved(obs: AgentObservation.OfferObserved): HubOffer? {
         if (obs.platform !in CaptureDispatcher.SUPPORTED_PLATFORMS) {
             return null
