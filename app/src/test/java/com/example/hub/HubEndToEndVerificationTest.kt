@@ -75,7 +75,7 @@ class HubEndToEndVerificationTest {
         // La misma pantalla repetida desde OCR dentro del intervalo debe frenarse
         // antes de llegar a la admisión central; el deduplicador de ofertas se prueba aparte.
         assertNull(obsOcr)
-
+    }
 
     @Test
     fun testStateTransitionsAndRejectionRules() {
