@@ -177,9 +177,13 @@ object StatsEngine {
             val canonical = com.example.hub.model.OfferState.normalizeOrNull(trip.state)
             val group = PlatformGroup.from(trip.platform)
             val isCompleted = trip.countsAsCompletedTrip()
-            // Los registros manuales participan de la contabilidad y viajes completados,
-            // pero no representan ofertas observadas por el escáner ni afectan sus tasas.
-            val isOffer = !trip.isManual
+            // Un viaje nacido de una oferta detectada conserva su identidad aunque
+            // el conductor lo acepte manualmente desde el HUB (isManual=true describe
+            // la acción, no convierte la oferta escaneada en un viaje manual).
+            // Los viajes manuales puros no tienen referencias de oferta.
+            val isOffer = !trip.isManual ||
+                trip.hubOfferId.isNotBlank() ||
+                trip.offerId.isNotBlank()
             val isAccepted = isOffer && (trip.wasAccepted || canonical?.countsAsAccepted() == true)
             // Solo ACTIVO/EN_CURSO generan importe pendiente. Una cancelación o
             // NO_ASIGNADA posterior conserva la aceptación histórica, pero no ingresos.
