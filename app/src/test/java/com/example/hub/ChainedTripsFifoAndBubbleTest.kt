@@ -95,6 +95,65 @@ class ChainedTripsFifoAndBubbleTest {
     }
 
     @Test
+    fun finishingUberPromotesUberQueueEvenWhileDiDiTripIsInProgress() = runBlocking {
+        val now = System.currentTimeMillis()
+        val uberCurrentId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "Uber",
+                grossFare = 4000.0,
+                origin = "Palermo",
+                destination = "Retiro",
+                hubOfferId = "cross-platform-uber-current",
+                timestamp = now
+            )
+        )
+        assertTrue(repo.transitionTrip(uberCurrentId, OfferState.ACTIVO.name, isManual = true).isSuccess)
+        assertTrue(repo.transitionTrip(uberCurrentId, OfferState.EN_CURSO.name, allowCorrection = true).isSuccess)
+
+        val uberQueuedId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "Uber",
+                grossFare = 5500.0,
+                origin = "Retiro",
+                destination = "Belgrano",
+                hubOfferId = "cross-platform-uber-queued",
+                timestamp = now + 1L
+            )
+        )
+        assertTrue(repo.transitionTrip(uberQueuedId, OfferState.ACTIVO.name, isManual = true).isSuccess)
+
+        val didiInProgressId = repo.saveDetectedOffer(
+            TripRecord(
+                platform = "DiDi",
+                grossFare = 6200.0,
+                origin = "Centro",
+                destination = "Aeropuerto",
+                hubOfferId = "cross-platform-didi-current",
+                timestamp = now + 2L
+            )
+        )
+        assertTrue(repo.transitionTrip(didiInProgressId, OfferState.ACTIVO.name, isManual = true).isSuccess)
+        assertTrue(repo.transitionTrip(didiInProgressId, OfferState.EN_CURSO.name, allowCorrection = true).isSuccess)
+
+        val result = hubEngine.finalizeTripFromHub(
+            db.tripDao().getTripById(uberCurrentId)!!,
+            4300.0
+        )
+
+        assertTrue(result.success)
+        assertFalse(result.partial)
+        assertEquals(OfferState.FINALIZADO.name, db.tripDao().getTripById(uberCurrentId)?.state)
+        assertEquals(
+            OfferState.EN_CURSO.name,
+            db.tripDao().getTripById(uberQueuedId)?.state
+        )
+        assertEquals(
+            OfferState.EN_CURSO.name,
+            db.tripDao().getTripById(didiInProgressId)?.state
+        )
+    }
+
+    @Test
     fun repeatedLateRejectsCannotOverwriteAcceptedOfferOrRemoveNextPendingOffer() = runBlocking {
         val now = System.currentTimeMillis()
         val acceptedId = repo.saveDetectedOffer(
