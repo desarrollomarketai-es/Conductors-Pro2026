@@ -199,7 +199,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
         watcherHandler.removeCallbacks(uberOfferWatcher)
         isOfferWatcherRunning = false
         val platform = HubPlatform.fromString(platformName)
-        rejectionDetector.onAccepted(platform)
+        rejectionDetector.onAccepted(platform, offerRef = offerRef)
         if (offerRef != null && platform != null && rejectionDetector.activeRef(platform) == offerRef) {
             rejectionDetector.reset(platform)
         }
@@ -373,7 +373,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     )
                     if (acceptObs != null) {
                         val platformName = acceptObs.platform.displayName
-                        rejectionDetector.onAccepted(acceptObs.platform)
+                        rejectionDetector.onAccepted(acceptObs.platform, offerRef = acceptObs.offerRef)
                         Log.i(TAG, "Aceptación detectada en $platformName (${acceptObs.evidence}). Coordinando via HubEngine.")
                         // processObservation es el único dueño de la transición.
                         // No volver a aceptar por plataforma: eso duplicaba el intento
@@ -744,7 +744,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                 .filter { it.platform == inProgressObs.platform }
                                 .singleOrNull()?.id
                     )
-                    rejectionDetector.onAccepted(inProgressObs.platform)
+                    rejectionDetector.onAccepted(inProgressObs.platform, offerRef = identifiedAcceptance.offerRef)
                     HubTrace.mark(
                         "ACCEPT_SCREEN",
                         identifiedAcceptance.offerRef,
