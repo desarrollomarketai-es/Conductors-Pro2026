@@ -8,6 +8,8 @@ import com.example.hub.detector.UberAgent
 import com.example.hub.engine.OfferDeduplicator
 import com.example.hub.engine.OfferValidator
 import com.example.hub.engine.TripStateManager
+import com.example.data.model.TripRecord
+import com.example.domain.analytics.StatsEngine
 import com.example.hub.model.CaptureMethod
 import com.example.hub.model.DetectorEvent
 import com.example.hub.model.HubOffer
@@ -114,6 +116,27 @@ class HubEndToEndVerificationTest {
         // Una oferta rechazada o finalizada no puede volver a aceptarse ni pasar a EN_CURSO
         assertEquals(OfferState.RECHAZADA, TripStateManager.transition(OfferState.RECHAZADA, OfferState.ACTIVO))
         assertEquals(OfferState.FINALIZADO, TripStateManager.transition(OfferState.FINALIZADO, OfferState.EN_CURSO))
+    }
+
+    @Test
+    fun hubAcceptedDetectedOfferStillCountsInOfferStatistics() {
+        val acceptedFromHub = TripRecord(
+            platform = "Uber",
+            grossFare = 4500.0,
+            offerId = "uber-offer-17",
+            hubOfferId = "uber-offer-17",
+            state = OfferState.ACTIVO.name,
+            offerState = OfferState.ACTIVO.name,
+            wasAccepted = true,
+            isManual = true
+        )
+
+        val stats = StatsEngine.compute(listOf(acceptedFromHub))
+
+        assertEquals(1, stats.offers)
+        assertEquals(1, stats.accepted)
+        assertEquals(1, stats.assignedPending)
+        assertEquals(4500.0, stats.earnings.estimatedPending, 0.01)
     }
 
     @Test
