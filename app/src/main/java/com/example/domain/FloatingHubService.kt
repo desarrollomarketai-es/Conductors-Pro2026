@@ -564,8 +564,16 @@ object UnifiedFloatingHubController {
         val ttl = durationSeconds.coerceIn(3, 60)
         val existingIdx = pendingOffersQueue.indexOfFirst { sameOfferOrRow(it.trip, trip) }
         if (existingIdx >= 0) {
-            pendingOffersQueue[existingIdx] = QueuedOffer(trip, ttl, testPreview)
-            selectedOfferIdx = existingIdx
+            // Una segunda fuente puede volver a solicitar la misma tarjeta mientras
+            // ya está visible. No actualizar, no volver a seleccionarla y no reiniciar
+            // su ciclo visual: una admisión repetida nunca reabre el HUB.
+            HubTrace.mark(
+                "HUD_DUPLICATE_PRESENTATION_SUPPRESSED",
+                trip.hubOfferId.ifBlank { trip.offerId },
+                "rowId" to trip.id,
+                "queueSize" to pendingOffersQueue.size
+            )
+            return
         } else {
             val wasEmpty = pendingOffersQueue.isEmpty()
             pendingOffersQueue.add(QueuedOffer(trip, ttl, testPreview))
