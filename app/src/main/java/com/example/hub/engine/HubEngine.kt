@@ -559,7 +559,7 @@ class HubEngine private constructor(context: Context) {
                 _currentOffer.value ?: tripRecord?.toHubOffer()
             }
             if (candidate == null ||
-                OfferState.normalize(candidate.state, OfferState.DETECTADA) != OfferState.DETECTADA ||
+                OfferState.normalize(candidate.state, OfferState.DETECTADA.name) != OfferState.DETECTADA ||
                 candidate.id in acceptingOfferIds ||
                 candidate.id in rejectingOfferIds
             ) {
@@ -1033,7 +1033,7 @@ class HubEngine private constructor(context: Context) {
             if (candidate == null ||
                 candidate.id in rejectingOfferIds ||
                 candidate.id in acceptingOfferIds ||
-                OfferState.normalize(candidate.state, OfferState.DETECTADA) != OfferState.DETECTADA
+                OfferState.normalize(candidate.state, OfferState.DETECTADA.name) != OfferState.DETECTADA
             ) {
                 null
             } else {
