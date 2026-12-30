@@ -911,11 +911,17 @@ class HubEngine private constructor(context: Context) {
 
             // Promover FIFO solo después de confirmar en Room el cierre del viaje actual.
             val remainingRows = db.getActiveTripRows()
-            val hasTripInProgress = remainingRows.any {
+            // Cada plataforma mantiene su propio viaje en curso y su propia cola FIFO.
+            // Una carrera activa de DiDi/Cabify no debe bloquear Uber ni viceversa.
+            // Si no podemos resolver la plataforma de origen, no promovemos otra plataforma.
+            val samePlatformRows = platform?.let { requestedPlatform ->
+                remainingRows.filter { HubPlatform.fromString(it.platform) == requestedPlatform }
+            }.orEmpty()
+            val hasTripInProgress = samePlatformRows.any {
                 TripLifecycle.normalizeState(it.state) == OfferState.EN_CURSO
             }
             if (!hasTripInProgress) {
-                val nextQueued = TripLifecycle.activeTrips(remainingRows).firstOrNull {
+                val nextQueued = TripLifecycle.activeTrips(samePlatformRows).firstOrNull {
                     TripLifecycle.normalizeState(it.state) == OfferState.ACTIVO
                 }
                 if (nextQueued != null) {
