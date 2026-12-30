@@ -580,11 +580,21 @@ object UnifiedFloatingHubController {
 
     private fun removeMatchingQueuedOffers(trip: TripRecord): Boolean {
         val snap = buildSnapshot(trip)
+        // Preservar la oferta que estaba seleccionada si el callback tardío elimina
+        // otra tarjeta anterior de la cola; evita saltar la siguiente oferta legítima.
+        val selectedBefore = currentOfferEntry()?.trip
         val removed = pendingOffersQueue.removeAll { entry ->
             !entry.isTestPreview && (sameOfferOrRow(entry.trip, trip) || matchesSnapshot(snap, entry.trip))
         }
-        if (removed && selectedOfferIdx >= pendingOffersQueue.size) {
-            selectedOfferIdx = (pendingOffersQueue.size - 1).coerceAtLeast(0)
+        if (removed) {
+            val preservedIndex = selectedBefore?.let { selected ->
+                pendingOffersQueue.indexOfFirst { sameOfferOrRow(it.trip, selected) }
+            } ?: -1
+            selectedOfferIdx = if (preservedIndex >= 0) {
+                preservedIndex
+            } else {
+                selectedOfferIdx.coerceIn(0, (pendingOffersQueue.size - 1).coerceAtLeast(0))
+            }
         }
         return removed
     }
