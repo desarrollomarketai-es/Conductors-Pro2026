@@ -547,14 +547,19 @@ class HubEngine private constructor(context: Context) {
             // Si llega un ID explícito, jamás sustituirlo por la oferta actual:
             // eso podría aceptar accidentalmente otra oferta de la cola.
             val candidate = if (targetId != null) {
+                val inMemoryOffer = offerRepository.getAll().firstOrNull { it.id == targetId }
                 _pendingOffers.value.firstOrNull { it.id == targetId }
-                    ?: offerRepository.getAll().firstOrNull {
-                        it.id == targetId && it.state == OfferState.DETECTADA
-                    }
-                    ?: tripRecord?.takeIf {
-                        (it.hubOfferId == targetId || it.offerId == targetId) &&
-                            OfferState.normalize(it.state, OfferState.DETECTADA) == OfferState.DETECTADA
-                    }?.toHubOffer()
+                    ?: inMemoryOffer?.takeIf { it.state == OfferState.DETECTADA }
+                    // El TripRecord de una ventana puede estar obsoleto. Solo usarlo
+                    // si el repositorio todavía no conoce esa identidad; si ya existe
+                    // una decisión terminal (RECHAZADA/EXPIRADA/ACTIVO), nunca permitir
+                    // que una ventana vieja la resucite con su copia DETECTADA.
+                    ?: if (inMemoryOffer == null) {
+                        tripRecord?.takeIf {
+                            (it.hubOfferId == targetId || it.offerId == targetId) &&
+                                OfferState.normalize(it.state, OfferState.DETECTADA) == OfferState.DETECTADA
+                        }?.toHubOffer()
+                    } else null
             } else {
                 _currentOffer.value ?: tripRecord?.toHubOffer()
             }
