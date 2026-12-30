@@ -566,8 +566,7 @@ object CaptureDispatcher {
 
     private fun claimDispatch(rawText: String, sourcePackage: String, now: Long): Boolean =
         synchronized(dispatchLock) {
-            val normalized = OfferTextNormalizer.normalize(rawText)
-            val key = "${sourcePackage.lowercase(Locale.ROOT)}:${OfferTextNormalizer.stableScreenHash(normalized)}"
+            val key = "${sourcePackage.lowercase(Locale.ROOT)}:${OfferTextNormalizer.stableScreenHash(rawText)}"
             val previous = lastDispatchByScreen[key]
             if (previous != null && now - previous < DUPLICATE_SCREEN_INTERVAL_MS) {
                 return@synchronized false
