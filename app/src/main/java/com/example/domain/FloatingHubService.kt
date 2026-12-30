@@ -864,17 +864,20 @@ object UnifiedFloatingHubController {
 
     private fun acceptOfferViaEngine(ctx: Context, trip: TripRecord) {
         val offerRef = trip.hubOfferId.ifBlank { trip.offerId }.takeIf { it.isNotBlank() }
-        ioScope.launch {
-            HubEngine.getInstance(ctx).acceptOffer(
-                offerId = offerRef,
-                tripRecord = trip,
-                source = TripLifecycle.SOURCE_HUD,
-                actor = TripLifecycle.ACTOR_DRIVER,
-                isManual = true,
-                note = "Aceptada desde HUB flotante (ASIGNADO)"
-            )
-            refreshFromDatabase(ctx)
-        }
+        // Reservar la decisión de aceptación de forma síncrona antes de devolver
+        // el callback de UI. Si se difiere a IO, un callback RECHAZAR atrasado de
+        // otra ventana duplicada puede ganar la carrera y marcar la misma oferta
+        // como rechazada aunque el conductor ya haya pulsado ACEPTAR.
+        HubEngine.getInstance(ctx).acceptOffer(
+            offerId = offerRef,
+            tripRecord = trip,
+            source = TripLifecycle.SOURCE_HUD,
+            actor = TripLifecycle.ACTOR_DRIVER,
+            isManual = true,
+            note = "Aceptada desde HUB flotante (ASIGNADO)"
+        )
+        // La confirmación y la actualización de Room son asíncronas dentro de
+        // HubEngine; los observadores de Room/cola actualizan el overlay al confirmar.
     }
 
     private fun showToast(msg: String) {
