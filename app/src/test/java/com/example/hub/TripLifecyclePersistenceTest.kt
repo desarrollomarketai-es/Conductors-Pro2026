@@ -123,6 +123,19 @@ class TripLifecyclePersistenceTest {
     }
 
     @Test
+    fun lateDuplicateWindowRejectionCannotDowngradeAcceptedOffer() {
+        val detected = detected(id = 42L)
+        val accepted = TripIntegrity.accepted(detected, 1_001_000L)
+        val afterLateReject = TripIntegrity.rejected(accepted, 1_002_000L)
+
+        assertEquals(42L, afterLateReject.id)
+        assertTrue(afterLateReject.wasAccepted)
+        assertEquals("ACTIVO", afterLateReject.state)
+        assertEquals("ACTIVO", afterLateReject.offerState)
+        assertEquals(accepted.acceptedFare, afterLateReject.acceptedFare, 0.0)
+    }
+
+    @Test
     fun testRestartSeedBlocksTheOfferAlreadyPersisted() {
         val now = System.currentTimeMillis()
         val persisted = HubOffer(
