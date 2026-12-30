@@ -35,34 +35,20 @@ class TripOfferAccessibilityService : AccessibilityService() {
     private var serviceJob = SupervisorJob()
     private var serviceScope = CoroutineScope(serviceJob + Dispatchers.Default)
 
-    private var lastExtractedScreenKey = ""
-    private var lastProcessTimestamp = 0L
     /**
-     * Capturas repetidas de la misma oferta llegan como eventos de accesibilidad
-     * durante toda su permanencia en pantalla. El throttle temporal por sí solo
-     * volvía a despacharlas cada 1,5 s y podía reabrir el HUB tras cerrarlo.
-     * Recordamos las pantallas ya despachadas durante la vida del servicio.
+     * Evita únicamente despachos concurrentes de la misma captura. La deduplicación
+     * temporal/funcional definitiva pertenece a CaptureDispatcher/HubEngine; esta
+     * capa no debe bloquear para siempre una oferta que reaparezca legítimamente.
      */
-    private val dispatchedOfferScreenKeys = LinkedHashSet<String>()
+    private val inFlightOfferScreenKeys = LinkedHashSet<String>()
 
-    /** Reclama la identidad antes de lanzar la corrutina: check + insert atómicos. */
     @Synchronized
-    private fun claimOfferScreenKey(key: String): Boolean {
-        if (!dispatchedOfferScreenKeys.add(key)) return false
-        while (dispatchedOfferScreenKeys.size > 4096) {
-            val iterator = dispatchedOfferScreenKeys.iterator()
-            if (iterator.hasNext()) {
-                iterator.next()
-                iterator.remove()
-            } else break
-        }
-        return true
-    }
+    private fun claimOfferScreenKey(key: String): Boolean =
+        inFlightOfferScreenKeys.add(key)
 
-    /** Si el dispatcher no pudo clasificarla, permite reintentar la captura. */
     @Synchronized
     private fun releaseOfferScreenKey(key: String) {
-        dispatchedOfferScreenKeys.remove(key)
+        inFlightOfferScreenKeys.remove(key)
     }
 
     private var lastScanTraceMs = 0L
@@ -775,22 +761,13 @@ class TripOfferAccessibilityService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val screenKey = "$effectivePkg:$textHash"
 
-        // La misma oferta permanece visible y genera eventos de accesibilidad
-        // continuamente. No basta un throttle de 1,5 s: al vencer, el mismo
-        // viaje volvía a entrar al motor y el HUB reaparecía después de cerrarlo.
+        // Solo bloqueamos la misma captura mientras su despacho anterior sigue
+        // ejecutándose. Las repeticiones posteriores quedan a cargo del throttle
+        // común de PlatformAgents y de la identidad funcional del HubEngine.
         if (!claimOfferScreenKey(screenKey)) {
             HubTrace.mark("A11Y_DUPLICATE_SCREEN_SUPPRESSED", null, "pkg" to effectivePkg, "hash" to textHash)
             return
         }
-
-        // Throttle corto solo para evitar despachar en paralelo mientras la
-        // primera lectura de esta pantalla todavía se está clasificando.
-        if (screenKey == lastExtractedScreenKey && (now - lastProcessTimestamp) < 1_500L) {
-            return
-        }
-
-        lastExtractedScreenKey = screenKey
-        lastProcessTimestamp = now
 
         // Process text asynchronously via CaptureDispatcher -> HubEngine
         serviceScope.launch {
@@ -835,9 +812,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     )
                 }
             } catch (e: Exception) {
-                releaseOfferScreenKey(screenKey)
                 Log.e(TAG, "Error in CaptureDispatcher/HubEngine: ${e.message}")
                 HubTrace.mark("A11Y_DISPATCH_ERROR", null, "error" to e.message)
+            } finally {
+                releaseOfferScreenKey(screenKey)
             }
         }
         } catch (error: Throwable) {
