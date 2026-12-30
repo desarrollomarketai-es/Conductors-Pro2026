@@ -157,7 +157,11 @@ class OfferRejectionDetector(
 
     /** La oferta fue aceptada: cualquier evento tardío de rechazo debe ignorarse. */
     @Synchronized
-    fun onAccepted(platform: HubPlatform? = null, now: Long = System.currentTimeMillis()) {
+    fun onAccepted(
+        platform: HubPlatform? = null,
+        now: Long = System.currentTimeMillis(),
+        offerRef: String? = null
+    ) {
         if (platform == null) {
             activeByPlatform.values.forEach { entry ->
                 entry.ref?.takeIf { it.isNotBlank() }?.let { closedOffers[it] = now }
@@ -165,10 +169,15 @@ class OfferRejectionDetector(
             activeByPlatform.clear()
             lastShownPlatform = null
         } else {
-            activeByPlatform.remove(platform)?.let { entry ->
-                entry.ref?.takeIf { it.isNotBlank() }?.let { closedOffers[it] = now }
+            val current = activeByPlatform[platform]
+            // Si conocemos la identidad, no borrar otra oferta de la misma
+            // plataforma que haya quedado pendiente detrás de la aceptada.
+            if (current != null && (offerRef.isNullOrBlank() || current.ref == offerRef)) {
+                activeByPlatform.remove(platform)?.let { entry ->
+                    entry.ref?.takeIf { it.isNotBlank() }?.let { closedOffers[it] = now }
+                }
             }
-            if (lastShownPlatform == platform) {
+            if (lastShownPlatform == platform && !activeByPlatform.containsKey(platform)) {
                 lastShownPlatform = activeByPlatform.keys.lastOrNull()
             }
         }
