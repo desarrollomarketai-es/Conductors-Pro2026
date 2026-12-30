@@ -188,7 +188,12 @@ class TripIntegrityTest {
         val inProgress = TripIntegrity.inProgress(accepted, now = 300L)
         assertEquals(300L, inProgress.stateUpdatedAt)
 
-        val rejectedOffer = TripRecord(platform = "DiDi", grossFare = 500.0)
+        val rejectedOffer = TripRecord(
+            platform = "DiDi",
+            grossFare = 500.0,
+            state = "DETECTADA",
+            offerState = "DETECTADA"
+        )
         assertEquals(400L, TripIntegrity.rejected(rejectedOffer, now = 400L).stateUpdatedAt)
 
         assertEquals(
