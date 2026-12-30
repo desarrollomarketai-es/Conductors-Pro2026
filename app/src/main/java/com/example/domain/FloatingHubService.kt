@@ -743,7 +743,9 @@ object UnifiedFloatingHubController {
                 renderNow()
             },
             onAcceptOffer = { acceptedOffer ->
-                markSuppressed(acceptedOffer)
+                // Aceptar no es un rechazo: no agregar la oferta al registro local
+                // de supresión. Si Room falla y HubEngine restaura la pendiente,
+                // el controlador debe poder volver a mostrarla.
                 removeMatchingQueuedOffers(acceptedOffer)
                 if (pendingOffersQueue.isEmpty()) stopOfferTimer()
                 LiveOfferAssistant.clearOfferStateOnly(resetCooldown = false)
