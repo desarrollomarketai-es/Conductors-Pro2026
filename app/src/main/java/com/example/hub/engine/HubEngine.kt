@@ -1096,7 +1096,20 @@ class HubEngine private constructor(context: Context) {
                     state = OfferState.DETECTADA.name,
                     offerState = OfferState.DETECTADA.name
                 )
-                restorePendingOfferAtPosition(offer.copy(s    fun rejectOfferFromHub(trip: TripRecord): Boolean {
+                restorePendingOfferAtPosition(offer.copy(state = OfferState.DETECTADA), record, queuedPosition)
+            }
+            synchronized(pendingLock) { rejectingOfferIds.remove(offer.id) }
+            HubTrace.mark(
+                "HUB_REJECT",
+                offer.id,
+                "result" to if (ok) "ok" else "persistencia_fallida_oferta_conservada",
+                "rowRejected" to ok
+            )
+        }
+        return true
+    }
+
+    fun rejectOfferFromHub(trip: TripRecord): Boolean {
         // El callback de una ventana puede llegar tarde: nunca debe rechazar una
         // oferta que ya fue aceptada ni mutar el estado en memoria por fuera del
         // camino serializado de rejectOffer().
