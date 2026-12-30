@@ -1,0 +1,1 @@
+Simulación aislada del HUB: la prueba HubFullLifecycleSimulationTest inyecta eventos sintéticos, valida presencia repetida, aceptación del primer viaje, aceptación del segundo en cola y promoción FIFO al finalizar el primero. No utiliza apps externas ni viajes reales.
