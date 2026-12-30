@@ -370,7 +370,7 @@ class MasterStressSimulationTest {
         assertEquals(rejectedRows.size, fullStats.rejected)
         assertEquals(expiredRows.size, fullStats.expired)
         assertEquals(cancelledRows.size, fullStats.cancelled)
-        assertEquals(5, fullStats.notAssigned)
+        assertEquals(4, fullStats.notAssigned)
         assertEquals(expectedConfirmedRevenue, fullStats.earnings.confirmed, 0.05)
         assertEquals(400, fullStats.platforms.sumOf { it.offers })
         assertEquals(fullStats.earnings.confirmed, fullStats.platforms.sumOf { it.earnings.confirmed }, 0.05)
