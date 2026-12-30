@@ -45,13 +45,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
      */
     private val dispatchedOfferScreenKeys = LinkedHashSet<String>()
 
+    /** Reclama la identidad antes de lanzar la corrutina: check + insert atómicos. */
     @Synchronized
-    private fun wasOfferScreenDispatched(key: String): Boolean =
-        key in dispatchedOfferScreenKeys
-
-    @Synchronized
-    private fun markOfferScreenDispatched(key: String) {
-        dispatchedOfferScreenKeys.add(key)
+    private fun claimOfferScreenKey(key: String): Boolean {
+        if (!dispatchedOfferScreenKeys.add(key)) return false
         while (dispatchedOfferScreenKeys.size > 4096) {
             val iterator = dispatchedOfferScreenKeys.iterator()
             if (iterator.hasNext()) {
@@ -59,6 +56,13 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 iterator.remove()
             } else break
         }
+        return true
+    }
+
+    /** Si el dispatcher no pudo clasificarla, permite reintentar la captura. */
+    @Synchronized
+    private fun releaseOfferScreenKey(key: String) {
+        dispatchedOfferScreenKeys.remove(key)
     }
 
     private var lastScanTraceMs = 0L
@@ -774,7 +778,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
         // La misma oferta permanece visible y genera eventos de accesibilidad
         // continuamente. No basta un throttle de 1,5 s: al vencer, el mismo
         // viaje volvía a entrar al motor y el HUB reaparecía después de cerrarlo.
-        if (wasOfferScreenDispatched(screenKey)) {
+        if (!claimOfferScreenKey(screenKey)) {
             HubTrace.mark("A11Y_DUPLICATE_SCREEN_SUPPRESSED", null, "pkg" to effectivePkg, "hash" to textHash)
             return
         }
@@ -805,10 +809,6 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     captureMethod = com.example.hub.model.CaptureMethod.ACCESSIBILITY
                 )
                 if (obs != null) {
-                    // Marcar al obtener una observación válida, incluso si HubEngine
-                    // la descarta por deduplicación. No volver a procesar esta misma
-                    // pantalla mientras siga visible.
-                    markOfferScreenDispatched(screenKey)
                     val shown = com.example.hub.engine.HubEngine.getInstance(applicationContext)
                         .processObservation(obs)
                     HubTrace.mark(
@@ -826,6 +826,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                         }
                     }
                 } else {
+                    releaseOfferScreenKey(screenKey)
                     HubTrace.mark(
                         "A11Y_DISPATCH_DONE",
                         null,
@@ -834,6 +835,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     )
                 }
             } catch (e: Exception) {
+                releaseOfferScreenKey(screenKey)
                 Log.e(TAG, "Error in CaptureDispatcher/HubEngine: ${e.message}")
                 HubTrace.mark("A11Y_DISPATCH_ERROR", null, "error" to e.message)
             }
