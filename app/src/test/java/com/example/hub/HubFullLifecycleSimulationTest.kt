@@ -3,6 +3,7 @@ package com.example.hub
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
+import com.example.data.repository.TripRepository
 import com.example.hub.detector.AgentObservation
 import com.example.hub.detector.CaptureDispatcher
 import com.example.hub.engine.HubEngine
@@ -31,6 +32,7 @@ class HubFullLifecycleSimulationTest {
     private lateinit var context: Context
     private lateinit var db: AppDatabase
     private lateinit var engine: HubEngine
+    private lateinit var repository: TripRepository
     private val timeline = mutableListOf<String>()
 
     @Before
@@ -38,10 +40,11 @@ class HubFullLifecycleSimulationTest {
         context = ApplicationProvider.getApplicationContext()
         db = AppDatabase.getDatabase(context)
         engine = HubEngine.getInstance(context)
+        repository = TripRepository.getInstance(db)
         db.tripDao().clearAllTrips()
         engine.refreshAfterHistoryChange()
         CaptureDispatcher.recordTripFinished(HubPlatform.UBER, 0L)
-        await("base limpia") { db.tripDao().getAllTrips().isEmpty() }
+        await("base limpia") { repository.getAllTripsList().isEmpty() }
     }
 
     private suspend fun await(label: String, timeoutMs: Long = 10_000L, condition: suspend () -> Boolean) {
@@ -141,7 +144,7 @@ class HubFullLifecycleSimulationTest {
         val finalB = db.tripDao().getTripById(rowBAfterAccept.id)!!
         assertEquals(OfferState.FINALIZADO.name, finalA.state)
         assertEquals(OfferState.EN_CURSO.name, finalB.state)
-        assertEquals(2, db.tripDao().getAllTrips().count {
+        assertEquals(2, repository.getAllTripsList().count {
             it.hubOfferId == first.id || it.hubOfferId == second.id
         })
         timeline += "FINAL A=${finalA.state}; PROMOCIÓN B=${finalB.state}; registros=2"
