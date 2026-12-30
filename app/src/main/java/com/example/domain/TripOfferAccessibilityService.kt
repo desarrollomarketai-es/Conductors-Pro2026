@@ -37,6 +37,30 @@ class TripOfferAccessibilityService : AccessibilityService() {
 
     private var lastExtractedHash = 0
     private var lastProcessTimestamp = 0L
+    /**
+     * Capturas repetidas de la misma oferta llegan como eventos de accesibilidad
+     * durante toda su permanencia en pantalla. El throttle temporal por sí solo
+     * volvía a despacharlas cada 1,5 s y podía reabrir el HUB tras cerrarlo.
+     * Recordamos las pantallas ya despachadas durante la vida del servicio.
+     */
+    private val dispatchedOfferScreenKeys = LinkedHashSet<String>()
+
+    @Synchronized
+    private fun wasOfferScreenDispatched(key: String): Boolean =
+        key in dispatchedOfferScreenKeys
+
+    @Synchronized
+    private fun markOfferScreenDispatched(key: String) {
+        dispatchedOfferScreenKeys.add(key)
+        while (dispatchedOfferScreenKeys.size > 4096) {
+            val iterator = dispatchedOfferScreenKeys.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            } else break
+        }
+    }
+
     private var lastScanTraceMs = 0L
     private var lastSnapshotEnqueuedAtMs = 0L
     private val accessibilityScanMutex = Mutex()
@@ -745,7 +769,18 @@ class TripOfferAccessibilityService : AccessibilityService() {
         val textHash = com.example.hub.detector.OfferTextNormalizer.stableScreenHash(extractedText)
 
         val now = System.currentTimeMillis()
-        // Evita re-evaluar la misma oferta por ticks de contador regresivo en pantalla
+        val screenKey = "$effectivePkg:$textHash"
+
+        // La misma oferta permanece visible y genera eventos de accesibilidad
+        // continuamente. No basta un throttle de 1,5 s: al vencer, el mismo
+        // viaje volvía a entrar al motor y el HUB reaparecía después de cerrarlo.
+        if (wasOfferScreenDispatched(screenKey)) {
+            HubTrace.mark("A11Y_DUPLICATE_SCREEN_SUPPRESSED", null, "pkg" to effectivePkg, "hash" to textHash)
+            return
+        }
+
+        // Throttle corto solo para evitar despachar en paralelo mientras la
+        // primera lectura de esta pantalla todavía se está clasificando.
         if (textHash == lastExtractedHash && (now - lastProcessTimestamp) < 1_500L) {
             return
         }
@@ -770,6 +805,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     captureMethod = com.example.hub.model.CaptureMethod.ACCESSIBILITY
                 )
                 if (obs != null) {
+                    // Marcar al obtener una observación válida, incluso si HubEngine
+                    // la descarta por deduplicación. No volver a procesar esta misma
+                    // pantalla mientras siga visible.
+                    markOfferScreenDispatched(screenKey)
                     val shown = com.example.hub.engine.HubEngine.getInstance(applicationContext)
                         .processObservation(obs)
                     HubTrace.mark(
