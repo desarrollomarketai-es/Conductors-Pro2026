@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Simulación determinista sin apps de movilidad ni viajes reales.
+ * Simulación determinista sin apps de movilidad ni viajes reales. Genera una traza cronológica de cada fase.
  * Inyecta eventos de agente en HubEngine y comprueba persistencia/estados/cola.
  */
 @RunWith(RobolectricTestRunner::class)
