@@ -622,36 +622,42 @@ object CaptureDispatcher {
     ): AgentObservation? {
         if (rawText.isBlank()) return null
         if (AppFilterGuard.isBlockedPackage(sourcePackage)) return null
-        if (!claimDispatch(rawText, sourcePackage, System.currentTimeMillis())) {
-            return null
-        }
         if (isUnsupportedPlatformPackage(sourcePackage) || isExcludedAppVariant(sourcePackage)) return null
 
         val generic = isGenericSourcePackage(sourcePackage)
-
-        if (!generic) {
+        val observation = if (!generic) {
             val byPackage = agents.firstOrNull { it.matchesPackage(sourcePackage) }
-            if (byPackage != null) {
-                val direct = byPackage.observeText(rawText, sourcePackage, captureMethod)
-                if (direct != null) return direct
+            val direct = byPackage?.observeText(rawText, sourcePackage, captureMethod)
+            if (direct != null) {
+                direct
+            } else {
+                // No perder ofertas si otro agente reconoce inequívocamente su propia marca en texto.
+                val brandMatchedOther = agents.firstOrNull { agent ->
+                    agent !== byPackage && agent.matchesTextBrand(rawText)
+                }
+                brandMatchedOther?.observeText(rawText, "", captureMethod)
             }
-            // No perder ofertas si otro agente reconoce inequívocamente su propia marca en el texto
-            // (ej. ventana/notificación flotante de DiDi capturada mientras Uber estaba en primer plano).
-            val brandMatchedOther = agents.firstOrNull { agent ->
-                agent !== byPackage && agent.matchesTextBrand(rawText)
+        } else {
+            // Fuente genérica (OCR o sin paquete): priorizar la marca explícita.
+            val byBrand = agents.filter { it.matchesTextBrand(rawText) }
+            var parsed: AgentObservation? = null
+            for (agent in byBrand) {
+                parsed = agent.observeText(rawText, sourcePackage, captureMethod)
+                if (parsed != null) break
             }
-            if (brandMatchedOther != null) {
-                return brandMatchedOther.observeText(rawText, "", captureMethod)
+            parsed ?: agents.firstNotNullOfOrNull {
+                it.observeText(rawText, sourcePackage, captureMethod)
             }
+        }
+
+        // Solo consumir el intervalo cuando se obtuvo una oferta válida. Un frame
+        // ilegible o una pantalla ajena no debe bloquear el reintento del mismo texto.
+        if (observation is AgentObservation.OfferObserved &&
+            !claimDispatch(rawText, sourcePackage, System.currentTimeMillis())
+        ) {
             return null
         }
-
-        // Fuente genérica (OCR o sin paquete): priorizar el agente cuya marca aparezca explícita en texto.
-        val byBrand = agents.filter { it.matchesTextBrand(rawText) }
-        for (agent in byBrand) {
-            agent.observeText(rawText, sourcePackage, captureMethod)?.let { return it }
-        }
-        return agents.firstNotNullOfOrNull { it.observeText(rawText, sourcePackage, captureMethod) }
+        return observation
     }
 
     fun detectAcceptanceClick(
