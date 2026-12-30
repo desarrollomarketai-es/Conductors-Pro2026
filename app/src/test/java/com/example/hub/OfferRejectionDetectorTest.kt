@@ -318,6 +318,25 @@ class OfferRejectionDetectorTest {
     }
 
     @Test
+    fun acceptingOlderOfferDoesNotClearNewerVisibleOfferOnSamePlatform() {
+        val detector = OfferRejectionDetector()
+        detector.onOfferShown(HubPlatform.UBER, "uber-newer", t0)
+
+        // Callback tardío de aceptación de la oferta anterior.
+        detector.onAccepted(HubPlatform.UBER, t0 + 100, offerRef = "uber-older")
+
+        assertEquals("uber-newer", detector.activeRef(HubPlatform.UBER))
+        assertRejected(
+            detector.onRejectionClick(
+                RejectionClick(packageName = "com.ubercab.driver", text = "x"),
+                now = t0 + 200
+            ),
+            HubPlatform.UBER,
+            "uber-newer"
+        )
+    }
+
+    @Test
     fun testRejectionUpdatesExistingRowAndKeepsOfferReference() {
         val stored = TripRecord(
             id = 42L,
