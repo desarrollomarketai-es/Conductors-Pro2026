@@ -133,7 +133,7 @@ fun ShiftCalendarView(
 
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF131B2E)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         modifier = Modifier
             .fillMaxWidth()
             .border(1.2.dp, Color(0xFF1E293B), RoundedCornerShape(16.dp))

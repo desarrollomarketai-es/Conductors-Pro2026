@@ -1,0 +1,67 @@
+name: Android CI
+
+on:
+  push:
+    branches:
+      - main
+      - "fix/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Verify Java runtime
+        run: |
+          export PATH="$JAVA_HOME/bin:$PATH"
+          java -version
+      - name: Run unit tests
+        run: |
+          export PATH="$JAVA_HOME/bin:$PATH"
+          if ! bash ./gradlew --no-daemon testDebugUnitTest; then
+            echo "::group::JUnit XML reports"
+            find app/build/test-results/testDebugUnitTest -maxdepth 1 -type f -name '*.xml' -print -exec cat {} \;
+            echo "::endgroup::"
+            exit 1
+          fi
+      - name: Upload unit test reports (always, for verifiable results)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conductores-pro-unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Assemble debug APK
+        run: |
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash ./gradlew --no-daemon assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: conductores-pro-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

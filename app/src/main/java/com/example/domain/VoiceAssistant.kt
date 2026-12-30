@@ -155,6 +155,7 @@ object VoiceAssistant : TextToSpeech.OnInitListener {
     fun buildOfferSpeechText(trip: TripRecord, config: DriverConfig): String {
         val lang = config.language
         val grossAmount = trip.grossFare.toInt()
+        val netAmount = trip.netProfit.toInt()
         val distance = trip.distanceKm.coerceAtLeast(0.0)
         val kmText = if (distance % 1.0 == 0.0) "${distance.toInt()}" else String.format(Locale.US, "%.1f", distance)
         val duration = trip.durationMinutes.toInt().coerceAtLeast(0)
@@ -194,11 +195,12 @@ object VoiceAssistant : TextToSpeech.OnInitListener {
                 append("$kmText quilômetros, $duration minutos. ")
                 append("Valor bruto por quilômetro: ${grossPerKm.toInt()} $currencyWord. ")
                 append("Valor bruto por hora: ${grossPerHour.toInt()} $currencyWord. ")
+                append("Ganancia neta estimada: $netAmount $currencyWord. ")
                 if (passengerDetails.isNotBlank()) append("Passageiro: $passengerDetails. ")
                 if (warningText.isNotBlank()) append("Atenção aos filtros do passageiro: $warningText. ")
                 if (trip.isWayHome) append("Viagem rumo a casa. ")
                 if (trip.stopsCount > 0) append("Atenção: ${trip.stopsCount} paradas. ")
-                append(when (trip.decision) { "HIGHLY_PROFITABLE" -> "Excelente corrida."; "PROFITABLE" -> "Corrida rentável."; "MARGINAL" -> "Margem regular."; else -> "Não compensa." })
+                append(when (trip.decision) { "BONUS_ELIGIBLE" -> "Viagem apta para bônus!"; "BONUS_INELIGIBLE" -> "Viagem não apta para bônus."; "HIGHLY_PROFITABLE" -> "Excelente corrida."; "PROFITABLE" -> "Corrida rentável."; "MARGINAL" -> "Margem regular."; else -> "Não compensa." })
             }
             "en" -> buildString {
                 append(zoneWarning).append(platformPrefix)
@@ -206,11 +208,12 @@ object VoiceAssistant : TextToSpeech.OnInitListener {
                 append("$kmText kilometers, $duration minutes. ")
                 append("Gross per kilometer: ${grossPerKm.toInt()} $currencyWord. ")
                 append("Gross per hour: ${grossPerHour.toInt()} $currencyWord. ")
+                append("Estimated net earnings: $netAmount $currencyWord. ")
                 if (passengerDetails.isNotBlank()) append("Passenger: $passengerDetails. ")
                 if (warningText.isNotBlank()) append("Passenger filter warning: $warningText. ")
                 if (trip.isWayHome) append("Trip heading home. ")
                 if (trip.stopsCount > 0) append("Warning: ${trip.stopsCount} stops. ")
-                append(when (trip.decision) { "HIGHLY_PROFITABLE" -> "Excellent trip."; "PROFITABLE" -> "Profitable trip."; "MARGINAL" -> "Marginal trip."; else -> "Not worthwhile." })
+                append(when (trip.decision) { "BONUS_ELIGIBLE" -> "Bonus-eligible trip!"; "BONUS_INELIGIBLE" -> "Trip not eligible for bonus."; "HIGHLY_PROFITABLE" -> "Excellent trip."; "PROFITABLE" -> "Profitable trip."; "MARGINAL" -> "Marginal trip."; else -> "Not worthwhile." })
             }
             else -> buildString {
                 append(zoneWarning).append(platformPrefix)
@@ -218,11 +221,12 @@ object VoiceAssistant : TextToSpeech.OnInitListener {
                 append("$kmText kilómetros, $duration minutos. ")
                 append("Bruto por kilómetro: ${grossPerKm.toInt()} $currencyWord. ")
                 append("Bruto por hora: ${grossPerHour.toInt()} $currencyWord. ")
+                append("Ganancia neta estimada: $netAmount $currencyWord. ")
                 if (passengerDetails.isNotBlank()) append("Pasajero: $passengerDetails. ")
                 if (warningText.isNotBlank()) append("Atención, filtros del pasajero: $warningText. ")
-                if (trip.isWayHome) append("Viaje rumbo a casa. ")
+                if (trip.isWayHome) append("Viaje rumbo a tu casa. ")
                 if (trip.stopsCount > 0) append("Atención: ${trip.stopsCount} paradas. ")
-                append(when (trip.decision) { "HIGHLY_PROFITABLE" -> "Excelente viaje."; "PROFITABLE" -> "Viaje rentable."; "MARGINAL" -> "Margen regular."; else -> "No conviene." })
+                append(when (trip.decision) { "BONUS_ELIGIBLE" -> "¡Viaje apto para bono!"; "BONUS_INELIGIBLE" -> "Viaje no apto para bono."; "HIGHLY_PROFITABLE" -> "Excelente viaje."; "PROFITABLE" -> "Viaje rentable."; "MARGINAL" -> "Margen regular."; else -> "No conviene." })
             }
         }
     }

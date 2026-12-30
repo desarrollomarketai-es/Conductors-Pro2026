@@ -165,9 +165,9 @@ class TripLocationTrackingService : Service() {
         if (observerJob?.isActive == true) return
         val dao = AppDatabase.getDatabase(applicationContext).tripDao()
         observerJob = serviceScope.launch {
-            // El proveedor GPS puede apagarse/encenderse sin modificar Room ni
-            // preferencias. Revalidamos periódicamente para reanudar solos cuando
-            // Android vuelve a ofrecer ubicación, sin exigir cerrar/abrir la app.
+            // Room puede emitir una instantánea anterior si una invalidación y una escritura
+            // concurrente se cruzan. Reconciliamos contra la DB con una cadencia corta;
+            // también detecta cambios del proveedor GPS sin depender de otra emisión.
             val providerRefresh = flow {
                 while (true) {
                     emit(Unit)
@@ -182,6 +182,13 @@ class TripLocationTrackingService : Service() {
             ) { trips, consentEnabled, paused, _ ->
                 Triple(trips, consentEnabled, paused)
             }.collect { (trips, consentEnabled, paused) ->
+                // Room Flow puede entregar una lista ya invalidada pero todavía
+                // anterior mientras se procesan escrituras concurrentes. Antes de
+                // decidir si el GPS sigue asociado a un viaje, reconciliamos contra
+                // una lectura puntual de la misma DB. Esto evita conservar PAUSED /
+                // un viaje ACTIVO fantasma después de que la transacción ya finalizó.
+                val authoritativeTrips = runCatching { dao.getAllTripsList() }
+                    .getOrElse { trips }
                 val hasPermission = runCatching {
                     GeoLocationHelper.hasLocationPermission(applicationContext)
                 }.getOrDefault(false)
@@ -189,7 +196,7 @@ class TripLocationTrackingService : Service() {
                     routeRecorder.hasEnabledProvider()
                 }.getOrDefault(false)
                 val decision = coordinator.evaluate(
-                    allTrips = trips,
+                    allTrips = authoritativeTrips,
                     consentEnabled = consentEnabled,
                     paused = paused,
                     hasPermission = hasPermission,
@@ -459,7 +466,7 @@ class TripLocationTrackingService : Service() {
 
     companion object {
         private const val TAG = "TripLocationService"
-        private const val PROVIDER_RECHECK_INTERVAL_MS = 15_000L
+        private const val PROVIDER_RECHECK_INTERVAL_MS = 1_000L
         const val CHANNEL_ID = "trip_location_tracking_channel"
         const val NOTIFICATION_ID = 4208
 

@@ -64,7 +64,7 @@ fun MoreScreen(viewModel: AppViewModel) {
                     ) {
                         Text(
                             text = "← Volver a Más",
-                            color = Color(0xFF38BDF8),
+                            color = Color(0xFFF59E0B),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable { currentSubSection = null }
@@ -87,7 +87,7 @@ fun MoreScreen(viewModel: AppViewModel) {
                     ) {
                         Text(
                             text = "← Volver a Más",
-                            color = Color(0xFF38BDF8),
+                            color = Color(0xFFF59E0B),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable { currentSubSection = null }
@@ -102,7 +102,7 @@ fun MoreScreen(viewModel: AppViewModel) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF060B14))
+                    .background(Color(0xFF101D35))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -134,7 +134,7 @@ fun MoreScreen(viewModel: AppViewModel) {
                     title = "Ajustes de Costos y Preferencias",
                     subtitle = "Combustible, comisiones de plataformas (Uber, DiDi, Cabify) y metas",
                     icon = Icons.Default.Settings,
-                    accentColor = Color(0xFF38BDF8),
+                    accentColor = Color(0xFFF59E0B),
                     onClick = { currentSubSection = "settings" }
                 )
 
@@ -157,7 +157,7 @@ private fun MoreMenuCard(
 ) {
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
         modifier = Modifier
             .fillMaxWidth()
@@ -200,14 +200,14 @@ private fun SystemDiagnosticsCard(context: Context) {
 
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1320)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = "ESTADO DEL SISTEMA Y PERMISOS",
-                color = Color(0xFF38BDF8),
+                color = Color(0xFFF59E0B),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Black
             )

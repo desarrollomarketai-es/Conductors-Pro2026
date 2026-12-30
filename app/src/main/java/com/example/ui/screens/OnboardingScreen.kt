@@ -73,7 +73,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0A0F1E), Color(0xFF0F172A), Color(0xFF0A0F1E))
+                        listOf(Color(0xFF0D192D), Color(0xFF101D35), Color(0xFF0D192D))
                     )
                 )
         ) {
@@ -183,7 +183,7 @@ private fun PageWelcome(onNext: () -> Unit) {
                 .fillMaxWidth()
                 .height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
         ) {
             Text("Comenzar →", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
@@ -252,7 +252,7 @@ private fun PageHowItWorks(onNext: () -> Unit) {
             onClick = onNext,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
         ) {
             Text("Siguiente →", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
@@ -388,7 +388,7 @@ private fun PageAccessibilityConsent(onNext: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF00C853),
+                containerColor = Color(0xFFF59E0B),
                 disabledContainerColor = Color(0xFF1E293B)
             )
         ) {
@@ -445,7 +445,7 @@ private fun PageSubscription(context: Context, onFinish: () -> Unit) {
         // Trial info card
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF00C853).copy(alpha = 0.5f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -476,7 +476,7 @@ private fun PageSubscription(context: Context, onFinish: () -> Unit) {
             onClick = onFinish,
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
         ) {
             Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -537,7 +537,7 @@ private fun FeatureRow(icon: ImageVector, title: String, desc: String) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF0F172A))
+            .background(Color(0xFF101D35))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -556,7 +556,7 @@ private fun StepCard(number: String, title: String, desc: String) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF0F172A))
+            .background(Color(0xFF101D35))
             .padding(12.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -582,7 +582,7 @@ private fun StepCard(number: String, title: String, desc: String) {
 private fun ConsentSection(icon: ImageVector, iconColor: Color, title: String, items: List<String>) {
     Card(
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(14.dp)) {

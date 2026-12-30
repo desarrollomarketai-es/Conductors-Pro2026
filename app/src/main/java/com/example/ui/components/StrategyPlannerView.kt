@@ -112,7 +112,7 @@ fun StrategyPlannerView(
         // 1. HERO BANNER: Strategy Blueprint Target
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             border = BorderStroke(1.5.dp, Color(0xFF10B981).copy(alpha = 0.6f)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -247,16 +247,16 @@ fun StrategyPlannerView(
 
                 val usesDecimals = config.currencyCode in listOf("USD", "EUR", "BRL")
                 val quickGoalOptions = if (usesDecimals) {
-                    listOf(60.0 to 15.0, 100.0 to 20.0, 130.0 to 20.0, 160.0 to 25.0, 200.0 to 28.0)
+                    listOf(60.0, 100.0, 130.0, 160.0, 200.0)
                 } else {
-                    listOf(60000.0 to 15000.0, 80000.0 to 16000.0, 100000.0 to 20000.0, 130000.0 to 20000.0, 160000.0 to 22000.0)
+                    listOf(60000.0, 80000.0, 100000.0, 130000.0, 160000.0)
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    quickGoalOptions.forEach { (amount, hourly) ->
+                    quickGoalOptions.forEach { amount ->
                         val isCurrent = kotlin.math.abs(config.dailyIncomeGoal - amount) < 0.01
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -265,7 +265,7 @@ fun StrategyPlannerView(
                             modifier = Modifier
                                 .weight(1f)
                                 .clickable {
-                                    onUpdateGoal(amount, hourly)
+                                    onUpdateGoal(amount, config.plannedDailyHours.coerceIn(4, 10))
                                 }
                         ) {
                             Text(

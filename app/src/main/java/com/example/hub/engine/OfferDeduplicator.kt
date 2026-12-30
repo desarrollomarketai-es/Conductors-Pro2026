@@ -5,7 +5,6 @@ import com.example.hub.model.HubOffer
 import com.example.hub.model.HubPlatform
 import com.example.hub.model.HubTrip
 import com.example.hub.model.OfferState
-import kotlin.math.abs
 import kotlin.math.round
 
 class OfferDeduplicator(
@@ -50,35 +49,17 @@ class OfferDeduplicator(
             return true
         }
 
-        val extKey = externalIdKey(candidate)
-        if (extKey != null) {
-            val isExtDup = seenExternalIds.contains(extKey)
-            if (!isExtDup) {
-                seenExternalIds.add(extKey)
-                if (seenExternalIds.size > maxSignatures) {
-                    val oldestExt = seenExternalIds.iterator().next()
-                    seenExternalIds.remove(oldestExt)
-                }
-                signatureOf(candidate)?.let { sig ->
-                    if (seenSignatures.add(sig) && seenSignatures.size > maxSignatures) {
-                        val oldest = seenSignatures.iterator().next()
-                        seenSignatures.remove(oldest)
-                    }
-                }
-            }
-            return isExtDup
-        }
-
+        // La identidad funcional de una oferta es siempre plataforma + importe exacto
+        // en centavos + origen + destino. El ID externo nunca sustituye esta firma:
+        // puede cambiar entre capturas o permanecer igual cuando cambia la tarifa.
         val sig = signatureOf(candidate) ?: return false
+        val isDup = !seenSignatures.add(sig)
 
-        val isDup = seenSignatures.contains(sig)
-        if (!isDup) {
-            seenSignatures.add(sig)
-            if (seenSignatures.size > maxSignatures) {
-                val oldest = seenSignatures.iterator().next()
-                seenSignatures.remove(oldest)
-            }
+        externalIdKey(candidate)?.let { extKey ->
+            seenExternalIds.add(extKey)
         }
+        // No se expulsan firmas antiguas por cantidad ni por tiempo: la regla de
+        // deduplicación no tiene ventana temporal.
         return isDup
     }
 
@@ -86,7 +67,8 @@ class OfferDeduplicator(
     fun markRejected(offer: HubOffer, now: Long = System.currentTimeMillis()) {
         val sig = signatureOf(offer)
         if (sig != null) {
-            seenSignatures.remove(sig)
+            // Una oferta rechazada sigue siendo la misma oferta: no liberar su firma.
+            seenSignatures.add(sig)
         }
         val extKey = externalIdKey(offer)
         if (extKey != null) {
@@ -112,7 +94,6 @@ class OfferDeduplicator(
         return existingTrips.any { prev ->
             prev.platform == candidatePlatform &&
                 round(prev.acceptedGrossFare * 100.0).toLong() == candidateCents &&
-                abs(prev.acceptedAt - candidateTimestamp) <= tripWindowMs &&
                 addressesCompatible(prev.origin, candidateOrigin) &&
                 addressesCompatible(prev.destination, candidateDest)
         }
@@ -125,34 +106,23 @@ class OfferDeduplicator(
             val eventTs = maxOf(candidate.detectedAt, candidate.stateUpdatedAt)
             val age = now - eventTs
             if (candidate.state == OfferState.RECHAZADA || candidate.state == OfferState.EXPIRADA) {
-                if (age <= rejectionWindowMs) {
-                    val already = rejectedEntries.any { sameOffer(it.offer, candidate) }
-                    if (!already) {
-                        rejectedEntries.add(
-                            RejectedEntry(
-                                offer = candidate,
-                                rejectedAt = eventTs,
-                                lastScreenSeenAt = eventTs
-                            )
+                signatureOf(candidate)?.let { seenSignatures.add(it) }
+                val already = rejectedEntries.any { sameOffer(it.offer, candidate) }
+                if (!already) {
+                    rejectedEntries.add(
+                        RejectedEntry(
+                            offer = candidate,
+                            rejectedAt = eventTs,
+                            lastScreenSeenAt = eventTs
                         )
-                    }
+                    )
                 }
             } else {
-                val extKey = externalIdKey(candidate)
-                if (extKey != null) {
-                    seenExternalIds.add(extKey)
-                    if (seenExternalIds.size > maxSignatures) {
-                        val oldestExt = seenExternalIds.iterator().next()
-                        seenExternalIds.remove(oldestExt)
-                    }
-                }
+                externalIdKey(candidate)?.let { seenExternalIds.add(it) }
                 val sig = signatureOf(candidate)
                 if (sig != null) {
                     seenSignatures.add(sig)
-                    if (seenSignatures.size > maxSignatures) {
-                        val oldest = seenSignatures.iterator().next()
-                        seenSignatures.remove(oldest)
-                    }
+                    // Retención sin ventana temporal ni expulsión por capacidad.
                 }
             }
         }
@@ -194,28 +164,10 @@ class OfferDeduplicator(
     }
 
     private fun sameOffer(prev: HubOffer, candidate: HubOffer): Boolean {
-        if (prev.platform != candidate.platform) return false
-
-        val prevExt = prev.externalOfferId?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
-        val candExt = candidate.externalOfferId?.trim()?.lowercase(java.util.Locale.ROOT).orEmpty()
-        if (prevExt.isNotEmpty() && candExt.isNotEmpty()) {
-            return prevExt == candExt
-        }
-
-        val prevCents = round(prev.grossFare * 100.0).toLong()
-        val candidateCents = round(candidate.grossFare * 100.0).toLong()
-        if (prevCents != candidateCents) return false
-
-        val o1 = normalize(prev.origin)
-        val o2 = normalize(candidate.origin)
-        val d1 = normalize(prev.destination)
-        val d2 = normalize(candidate.destination)
-
-        if (o1.isEmpty() || o2.isEmpty() || d1.isEmpty() || d2.isEmpty()) {
-            return false
-        }
-
-        return o1 == o2 && d1 == d2
+        // Los identificadores externos son metadatos, no identidad de la oferta.
+        val previousSignature = signatureOf(prev) ?: return false
+        val candidateSignature = signatureOf(candidate) ?: return false
+        return previousSignature == candidateSignature
     }
 
     private fun addressesCompatible(a: String?, b: String?): Boolean {

@@ -29,9 +29,9 @@ import com.example.domain.analytics.TimeSlotFilter
 import com.example.domain.geo.SmartMapStyleProvider
 import java.util.Calendar
 
-private val Panel = Color(0xFF101B2D)
+private val Panel = Color(0xFF1E293B)
 private val Muted = Color(0xFF8FA3BC)
-private val Cyan = Color(0xFF38BDF8)
+private val Cyan = Color(0xFFF59E0B)
 
 /** Filtros visuales del mapa. Conserva los mismos criterios y callbacks del filtro original. */
 @Composable
@@ -74,24 +74,24 @@ fun MapFilterBar(
             }
             FilterRow("PLATAFORMA") {
                 listOf("TODAS", "UBER", "DIDI", "CABIFY", "INDRIVE").forEach { p ->
-                    val accent = if (p == "TODAS") Color(0xFF2DD4BF) else Color(SmartMapStyleProvider.colorForPlatform(p))
+                    val accent = if (p == "TODAS") Color(0xFFF59E0B) else Color(SmartMapStyleProvider.colorForPlatform(p))
                     FilterChipItem(p, p.equals(selectedPlatform, true), accent, "map_platform_${p.lowercase()}") { onPlatformSelected(p) }
                 }
             }
             FilterRow("DÍAS") {
                 listOf(Calendar.MONDAY to "LUN", Calendar.TUESDAY to "MAR", Calendar.WEDNESDAY to "MIÉ", Calendar.THURSDAY to "JUE", Calendar.FRIDAY to "VIE", Calendar.SATURDAY to "SÁB", Calendar.SUNDAY to "DOM").forEach { (day, label) ->
-                    FilterChipItem(label, day in selectedDays, Color(0xFF2DD4BF), "map_day_$day") { onToggleDay(day) }
+                    FilterChipItem(label, day in selectedDays, Color(0xFFF59E0B), "map_day_$day") { onToggleDay(day) }
                 }
             }
             FilterRow("HORARIO") {
                 TimeSlotFilter.values().forEach { slot ->
-                    FilterChipItem(slot.label, slot == selectedHourSlot, Color(0xFFA78BFA), "map_hour_${slot.name.lowercase()}") { onHourSlotSelected(slot) }
+                    FilterChipItem(slot.label, slot == selectedHourSlot, Color(0xFFF59E0B), "map_hour_${slot.name.lowercase()}") { onHourSlotSelected(slot) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 ActionChip(
                     label = if (showRoutes) "RECORRIDOS · ON" else "RECORRIDOS · OFF",
-                    active = showRoutes, accent = Color(0xFF2DD4BF), tag = "map_routes_toggle",
+                    active = showRoutes, accent = Color(0xFFF59E0B), tag = "map_routes_toggle",
                     modifier = Modifier.weight(1f), onClick = onToggleRoutes
                 )
                 ActionChip(

@@ -42,6 +42,8 @@ class MultiAgentArchitectureAndHubTest {
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
+        UnifiedFloatingHubController.dismissAll(context)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         db = AppDatabase.getDatabase(context)
         repo = TripRepository.getInstance(db)
         hubEngine = HubEngine.getInstance(context)

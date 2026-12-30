@@ -387,7 +387,7 @@ fun HelpFaqDialog(
     ) {
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             border = BorderStroke(1.dp, Color(0xFF334155)),
             modifier = Modifier
                 .fillMaxWidth(0.96f)
@@ -727,7 +727,7 @@ fun HelpFaqDialog(
                                                                         showDisclosure = false
                                                                         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                                                     },
-                                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                                                                 ) {
                                                                     Text("Aceptar e ir a Ajustes", color = Color.Black, fontWeight = FontWeight.Bold)
                                                                 }

@@ -10,7 +10,6 @@ import com.example.data.local.AppDatabase
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,14 +21,8 @@ import java.io.File
  * exportado real `app/schemas/com.example.data.local.AppDatabase/16.json` y validando
  * el resultado con Room (`onValidateSchema`) al abrir `AppDatabase` v19.
  *
- * PENDIENTE DOCUMENTADO — `17.json`:
- * `app/schemas/com.example.data.local.AppDatabase/17.json` NO existe en el proyecto
- * ni hay historial `.git` para recuperar el commit histórico de `version = 17`.
- * Además, `MIGRATION_16_17` declara cláusulas SQL `DEFAULT` en las 10 columnas no-PK
- * de `trip_incidents`, mientras que la entidad `TripIncident` actual (`18.json`) omite
- * `@ColumnInfo(defaultValue = ...)`. Por ello no se genera ni reconstruye manualmente
- * un `17.json` sintético; debe recuperarse del commit/exportación real de v17 si se
- * desea habilitar `MigrationTestHelper` partiendo desde v17.
+ * La migración 16→17 se valida directamente contra la estructura SQL declarada por
+ * la entidad Room actual. No se depende de snapshots históricos 17.json/18.json ausentes.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -69,16 +62,9 @@ class RoomMigration16To19Test {
     }
 
     @Test
-    fun migration16To17_matchesTripIncidentsStructureWhenSchema18IsAvailable() {
+    fun migration16To17_createsTripIncidentsMatchingRoomEntitySchema() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val schema16 = resolveSchemaFile(16)
-        val schema18Candidates = listOf(
-            File("schemas/com.example.data.local.AppDatabase/18.json"),
-            File("app/schemas/com.example.data.local.AppDatabase/18.json")
-        )
-        val schema18 = schema18Candidates.firstOrNull { it.exists() }
-        assumeTrue("18.json no está versionado; se omite la comparación exacta de trip_incidents", schema18 != null)
-
         val helper = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(null)
@@ -95,65 +81,36 @@ class RoomMigration16To19Test {
         try {
             AppDatabase.MIGRATION_16_17.migrate(db)
 
-            val root18 = JSONObject(requireNotNull(schema18).readText(Charsets.UTF_8))
-            val entities18 = root18.getJSONObject("database").getJSONArray("entities")
-            var tripIncidents18: JSONObject? = null
-            for (i in 0 until entities18.length()) {
-                val e = entities18.getJSONObject(i)
-                if (e.getString("tableName") == "trip_incidents") {
-                    tripIncidents18 = e
-                    break
-                }
-            }
-            requireNotNull(tripIncidents18) { "trip_incidents debe existir en 18.json" }
-
-            // Comparar columnas reales creadas por MIGRATION_16_17 vs 18.json
-            data class ColInfo(val name: String, val type: String, val notNull: Int, val dflt: String?, val pk: Int)
-            val actualCols = mutableListOf<ColInfo>()
-            db.query("PRAGMA table_info('trip_incidents')").use { c ->
-                while (c.moveToNext()) {
-                    actualCols += ColInfo(
-                        name = c.getString(1),
-                        type = c.getString(2),
-                        notNull = c.getInt(3),
-                        dflt = if (c.isNull(4)) null else c.getString(4),
-                        pk = c.getInt(5)
+            data class Column(val name: String, val type: String, val notNull: Int, val defaultValue: String?, val pk: Int)
+            val columns = mutableListOf<Column>()
+            db.query("PRAGMA table_info('trip_incidents')").use { cursor ->
+                while (cursor.moveToNext()) {
+                    columns += Column(
+                        name = cursor.getString(1),
+                        type = cursor.getString(2),
+                        notNull = cursor.getInt(3),
+                        defaultValue = if (cursor.isNull(4)) null else cursor.getString(4),
+                        pk = cursor.getInt(5)
                     )
                 }
             }
 
-            val fields18 = tripIncidents18.getJSONArray("fields")
-            assertEquals(fields18.length(), actualCols.size)
-
-            val columnsWithSqlDefaultOnly = mutableListOf<String>()
-            for (i in 0 until fields18.length()) {
-                val f = fields18.getJSONObject(i)
-                val col = actualCols[i]
-                assertEquals(f.getString("columnName"), col.name)
-                assertEquals(f.getString("affinity"), col.type)
-                assertEquals(if (f.getBoolean("notNull")) 1 else 0, col.notNull)
-                assertEquals(if (col.name == "id") 1 else 0, col.pk)
-                val dflt18 = if (f.has("defaultValue")) f.getString("defaultValue") else null
-                if (col.dflt != dflt18) {
-                    columnsWithSqlDefaultOnly += col.name
-                }
-            }
-
-            // Documentar y confirmar la diferencia exacta de DEFAULT entre MIGRATION_16_17 y 18.json
             assertEquals(
                 listOf(
-                    "tripId", "platform", "category", "title", "description",
+                    "id", "tripId", "platform", "category", "title", "description",
                     "photoPathsRaw", "status", "createdAt", "updatedAt", "exportedAt"
                 ),
-                columnsWithSqlDefaultOnly
+                columns.map { it.name }
             )
+            assertTrue(columns.all { it.type == "INTEGER" || it.type == "TEXT" })
+            assertTrue(columns.all { it.notNull == 1 })
+            assertTrue(columns.all { it.defaultValue == null })
+            assertEquals(1, columns.first { it.name == "id" }.pk)
+            assertTrue(columns.drop(1).all { it.pk == 0 })
 
-            // Comparar índices
             val actualIndices = mutableSetOf<String>()
-            db.query("PRAGMA index_list('trip_incidents')").use { c ->
-                while (c.moveToNext()) {
-                    actualIndices += c.getString(1)
-                }
+            db.query("PRAGMA index_list('trip_incidents')").use { cursor ->
+                while (cursor.moveToNext()) actualIndices += cursor.getString(1)
             }
             assertEquals(
                 setOf("index_trip_incidents_tripId", "index_trip_incidents_createdAt"),

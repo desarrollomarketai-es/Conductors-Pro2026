@@ -156,6 +156,7 @@ class FinancialGoalManagerTest {
                 id = 2,
                 platform = "DIDI",
                 grossFare = 7000.0,
+                netProfit = 7000.0,
                 state = "FINALIZADA",
                 wasAccepted = true,
                 timestamp = now - 30_000L

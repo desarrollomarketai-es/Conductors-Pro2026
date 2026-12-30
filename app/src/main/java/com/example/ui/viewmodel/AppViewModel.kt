@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -248,8 +249,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun resumeRouteRecordingIfNeeded() {
         if (!prefs.getGpsRecordingEnabled()) return
-        val currentTrips = loadedTrips.value ?: return
-        com.example.domain.TripLocationTrackingService.sync(getApplication(), currentTrips)
+        // MainActivity puede volver antes de la primera emisión de Room.
+        // Esperar esa emisión real evita perder la resincronización al reabrir.
+        viewModelScope.launch {
+            val currentTrips = loadedTrips.value ?: loadedTrips.filterNotNull().first()
+            if (prefs.getGpsRecordingEnabled()) {
+                com.example.domain.TripLocationTrackingService.sync(getApplication(), currentTrips)
+            }
+        }
     }
 
     override fun onCleared() {
@@ -994,6 +1001,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         observations: String? = null,
         onResult: ((Result<TripRecord>) -> Unit)? = null
     ) {
+        val currentState = com.example.hub.model.OfferState.normalizeOrNull(trip.state)
+        if (currentState != com.example.hub.model.OfferState.EN_CURSO) {
+            onResult?.invoke(Result.failure(IllegalStateException("Solo se puede finalizar el viaje que está EN CURSO.")))
+            return
+        }
+        val confirmedFare = collectedFare
+        if (confirmedFare == null || !confirmedFare.isFinite() || confirmedFare < trip.grossFare) {
+            onResult?.invoke(Result.failure(IllegalArgumentException("Confirmá un importe igual o superior al ofrecido.")))
+            return
+        }
         viewModelScope.launch {
             val result = tripRepository.transitionTrip(
                 tripId = trip.id,
@@ -1002,15 +1019,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 actor = com.example.hub.engine.TripLifecycle.ACTOR_DRIVER,
                 isManual = true,
                 note = "Finalizado desde Mini HUB",
-                collectedFare = collectedFare,
-                // Permite cerrar un ACEPTADA del que no se registró "en viaje",
-                // siempre por una acción explícita del conductor.
-                allowCorrection = true,
+                collectedFare = confirmedFare,
+                allowCorrection = false,
                 distanceKm = distanceKm,
                 durationMinutes = durationMinutes,
                 observations = observations
             )
             if (result.isSuccess) {
+                // Tras confirmar el cobro, promover automáticamente el siguiente
+                // ACTIVO de la cola FIFO. El contador comienza en esta transición.
+                runCatching {
+                    val activeRows = tripRepository.getActiveTripRows()
+                    val hasCurrentTrip = activeRows.any {
+                        com.example.hub.model.OfferState.normalize(
+                            it.state,
+                            com.example.hub.model.OfferState.ACTIVO
+                        ) == com.example.hub.model.OfferState.EN_CURSO
+                    }
+                    if (!hasCurrentTrip) {
+                        val nextQueued = com.example.hub.engine.TripLifecycle.activeTrips(activeRows)
+                            .firstOrNull {
+                                com.example.hub.model.OfferState.normalize(
+                                    it.state,
+                                    com.example.hub.model.OfferState.ACTIVO
+                                ) == com.example.hub.model.OfferState.ACTIVO
+                            }
+                        if (nextQueued != null) {
+                            tripRepository.transitionTrip(
+                                tripId = nextQueued.id,
+                                toState = com.example.hub.model.OfferState.EN_CURSO.name,
+                                source = com.example.hub.engine.TripLifecycle.SOURCE_HUD,
+                                actor = com.example.hub.engine.TripLifecycle.ACTOR_SYSTEM,
+                                isManual = false,
+                                note = "Promoción FIFO automática tras confirmar el cobro del viaje #${trip.id}",
+                                allowCorrection = false
+                            )
+                        }
+                    }
+                }
                 syncHubAndMultiAppAfterRoomChange(changedTrip = result.getOrNull()?.trip)
             }
             onResult?.invoke(result.map { it.trip })

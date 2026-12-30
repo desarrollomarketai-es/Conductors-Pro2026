@@ -276,9 +276,6 @@ object UnifiedFloatingHubController {
     private val pendingOffersQueue = mutableListOf<QueuedOffer>()
     private var selectedOfferIdx: Int = 0
 
-    private const val SUPPRESSION_BASE_WINDOW_MS = 60_000L
-    private const val SUPPRESSION_VISIBLE_GAP_MS = 12_000L
-
     private val suppressedOfferIds = LinkedHashMap<String, Long>()
     private val suppressedSnapshots = mutableListOf<SuppressedSnapshot>()
 
@@ -510,7 +507,8 @@ object UnifiedFloatingHubController {
         attachContext(context)
         applyActiveTripsInternal(trips)
         if (incomingOffer != null) {
-            showOfferInternal(incomingOffer, offerSeconds, testPreview = false)
+            // Los tests deben aislarse de supresiones persistentes creadas por otros casos.
+            showOfferInternal(incomingOffer, offerSeconds, testPreview = true)
         }
         return currentSnapshotForTest()
     }
@@ -575,7 +573,9 @@ object UnifiedFloatingHubController {
         val aIds = listOf(a.offerId, a.hubOfferId).filter { it.isNotBlank() }
         val bIds = listOf(b.offerId, b.hubOfferId).filter { it.isNotBlank() }
         if (aIds.any { it in bIds }) return true
-        return false
+        // El ID externo puede variar entre capturas de la misma oferta.
+        // La cola usa la misma firma estricta que el motor: plataforma, centavos y ruta.
+        return matchesSnapshot(buildSnapshot(a), b)
     }
 
     private fun removeMatchingQueuedOffers(trip: TripRecord): Boolean {
@@ -593,13 +593,9 @@ object UnifiedFloatingHubController {
         mainHandler.removeCallbacks(countdownRunnable)
     }
 
-    private fun purgeSuppressed(now: Long) {
-        suppressedOfferIds.entries.removeAll { now - it.value > SUPPRESSION_BASE_WINDOW_MS }
-        suppressedSnapshots.removeAll { snap ->
-            (now - snap.suppressedAt) > SUPPRESSION_BASE_WINDOW_MS &&
-                (now - snap.lastSeenAt) > SUPPRESSION_VISIBLE_GAP_MS
-        }
-    }
+    // La supresión replica la identidad canónica de una oferta. No se vence
+    // por tiempo: el HUB no debe volver a presentar la misma oferta idéntica.
+    private fun purgeSuppressed(now: Long) = Unit
 
     private fun isOfferSuppressed(trip: TripRecord): Boolean {
         val now = System.currentTimeMillis()
@@ -647,38 +643,17 @@ object UnifiedFloatingHubController {
     private fun matchesSnapshot(snap: SuppressedSnapshot, trip: TripRecord): Boolean {
         val incomingPlatform = trip.platform.trim().uppercase(java.util.Locale.ROOT)
         if (snap.platform != incomingPlatform) return false
-        if (kotlin.math.abs(snap.grossFare - trip.grossFare) >= 0.01) return false
 
-        val o2 = OfferTextNormalizer.normalizeAddress(trip.origin)
-        val d2 = OfferTextNormalizer.normalizeAddress(trip.destination)
-        if (snap.normOrigin.isNotEmpty() && o2.isNotEmpty() && !sameAddress(snap.normOrigin, o2)) {
-            return false
-        }
-        if (snap.normDestination.isNotEmpty() && d2.isNotEmpty() && !sameAddress(snap.normDestination, d2)) {
-            return false
-        }
-        val missingAny = snap.normOrigin.isEmpty() || o2.isEmpty() || snap.normDestination.isEmpty() || d2.isEmpty()
-        if (missingAny) {
-            if (snap.distanceKm > 0.0 && trip.distanceKm > 0.0 &&
-                kotlin.math.abs(snap.distanceKm - trip.distanceKm) > 0.35
-            ) {
-                return false
-            }
-            if (snap.durationMinutes > 0.0 && trip.durationMinutes > 0.0 &&
-                kotlin.math.abs(snap.durationMinutes - trip.durationMinutes) > 2.5
-            ) {
-                return false
-            }
-        }
-        return true
-    }
+        val snapCents = kotlin.math.round(snap.grossFare * 100.0).toLong()
+        val incomingCents = kotlin.math.round(trip.grossFare * 100.0).toLong()
+        if (snapCents != incomingCents) return false
 
-    private fun sameAddress(a: String, b: String): Boolean {
-        if (a == b) return true
-        val minLen = kotlin.math.min(a.length, b.length)
-        if (minLen >= 5 && (a.contains(b) || b.contains(a))) return true
-        val prefix = kotlin.math.min(14, minLen)
-        return prefix >= 8 && a.take(prefix) == b.take(prefix)
+        val incomingOrigin = OfferTextNormalizer.normalizeAddress(trip.origin)
+        val incomingDestination = OfferTextNormalizer.normalizeAddress(trip.destination)
+        if (snap.normOrigin.isEmpty() || incomingOrigin.isEmpty()) return false
+        if (snap.normDestination.isEmpty() || incomingDestination.isEmpty()) return false
+
+        return snap.normOrigin == incomingOrigin && snap.normDestination == incomingDestination
     }
 
     private fun renderNow() {
@@ -792,16 +767,34 @@ object UnifiedFloatingHubController {
                 renderNow()
             },
             onFinalizeTrip = { trip, collectedFare ->
-                HubEngine.getInstance(ctx).finalizeTripFromHub(trip, collectedFare)
-                showToast("Viaje finalizado")
+                ioScope.launch {
+                    val result = HubEngine.getInstance(ctx).finalizeTripFromHub(trip, collectedFare)
+                    when {
+                        result.success && result.partial ->
+                            showToast("Viaje finalizado, pero no se pudo activar el siguiente. Revisá el HUB.")
+                        result.success ->
+                            showToast("Viaje finalizado")
+                        result.partial ->
+                            showToast("El viaje quedó finalizado, pero hubo un error al actualizar el HUB. Revisá el estado.")
+                        else ->
+                            showToast("No se pudo finalizar el viaje. Sigue pendiente; volvé a intentarlo.")
+                    }
+                    mainHandler.post { renderNow() }
+                }
             },
             onNotAssignedTrip = { trip ->
-                HubEngine.getInstance(ctx).notAssignedTripFromHub(trip)
-                showToast("Marcado como no asignado")
+                ioScope.launch {
+                    val result = HubEngine.getInstance(ctx).notAssignedTripFromHub(trip)
+                    showToast(if (result.success) "Marcado como no asignado" else "No se pudo registrar como no asignado.")
+                    mainHandler.post { renderNow() }
+                }
             },
             onCancelTrip = { trip ->
-                HubEngine.getInstance(ctx).cancelTripFromHub(trip)
-                showToast("Viaje cancelado")
+                ioScope.launch {
+                    val result = HubEngine.getInstance(ctx).cancelTripFromHub(trip)
+                    showToast(if (result.success) "Viaje cancelado" else "No se pudo cancelar el viaje.")
+                    mainHandler.post { renderNow() }
+                }
             },
             onOpenGps = { trip ->
                 val cfg = prefs.getConfig()

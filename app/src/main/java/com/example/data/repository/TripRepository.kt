@@ -242,6 +242,9 @@ class TripRepository(private val db: AppDatabase) {
         }
         // No fallback a ACTIVO: puede ser el siguiente viaje encadenado en espera.
         val row = inProgressCandidates.singleOrNull() ?: return null
+        val confirmedFare = actualCollectedFare?.takeIf {
+            it.isFinite() && it >= row.grossFare
+        } ?: return null
 
         return transitionTrip(
             tripId = row.id,
@@ -250,7 +253,7 @@ class TripRepository(private val db: AppDatabase) {
             actor = TripLifecycle.ACTOR_SYSTEM,
             isManual = false,
             note = note,
-            collectedFare = actualCollectedFare,
+            collectedFare = confirmedFare,
             allowCorrection = false
         )
     }
@@ -772,6 +775,20 @@ class TripRepository(private val db: AppDatabase) {
     suspend fun routePointsForTrips(tripIds: List<Long>): List<TripRoutePoint> =
         if (tripIds.isEmpty()) emptyList() else routePointDao.getForTrips(tripIds)
 
+    /**
+     * Persiste un punto GPS solo si el viaje sigue EN_CURSO en la misma
+     * transacción que inserta el punto. Evita callbacks tardíos después del cierre.
+     */
+    suspend fun saveRoutePointIfTripInProgress(point: TripRoutePoint): Boolean = db.withTransaction {
+        if (point.tripId <= 0L) return@withTransaction false
+        val trip = dao.getTripById(point.tripId) ?: return@withTransaction false
+        if (OfferState.normalizeOrNull(trip.state) != OfferState.EN_CURSO) {
+            return@withTransaction false
+        }
+        routePointDao.insert(point)
+        true
+    }
+
     suspend fun saveRoutePoint(point: TripRoutePoint): Long =
         routePointDao.insert(point)
 
@@ -1250,13 +1267,14 @@ class TripRepository(private val db: AppDatabase) {
     }
 
     companion object {
-        @Volatile
-        private var INSTANCE: TripRepository? = null
-
-        fun getInstance(db: AppDatabase): TripRepository =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: TripRepository(db).also { INSTANCE = it }
-            }
+        /**
+         * TripRepository es un adaptador sin estado propio: cada instancia debe
+         * quedar ligada exactamente a la AppDatabase recibida. Cachear una única
+         * instancia global podía conservar DAOs de una base anterior (especialmente
+         * en recreaciones del proceso y pruebas Robolectric), haciendo que las
+         * escrituras y los observadores GPS/Room consultaran bases distintas.
+         */
+        fun getInstance(db: AppDatabase): TripRepository = TripRepository(db)
     }
 }
 

@@ -131,7 +131,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -313,7 +313,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
         item {
             TabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = Color(0xFF181D27),
+                containerColor = Color(0xFF1E293B),
                 contentColor = Color(0xFF00C853)
             ) {
                 Tab(
@@ -347,7 +347,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
                             showAddMaintenanceDialog = true
                         },
                         shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                         modifier = Modifier.height(34.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
@@ -414,7 +414,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
                 item {
                     Card(
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -479,7 +479,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
                             showAddDocumentDialog = true
                         },
                         shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                         modifier = Modifier.height(34.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
@@ -534,7 +534,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
                 item {
                     Card(
                         shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -593,7 +593,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
         var inputKm by remember { mutableStateOf(config.currentVehicleKm.toInt().toString()) }
         AlertDialog(
             onDismissRequest = { showOdometerDialog = false },
-            containerColor = Color(0xFF181D27),
+            containerColor = Color(0xFF1E293B),
             title = { Text("Actualizar Kilometraje", color = Color.White, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -624,7 +624,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
                             Toast.makeText(context, "Kilometraje actualizado", Toast.LENGTH_SHORT).show()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) {
                     Text("Guardar", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
@@ -654,7 +654,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
 
         AlertDialog(
             onDismissRequest = { showAddMaintenanceDialog = false },
-            containerColor = Color(0xFF181D27),
+            containerColor = Color(0xFF1E293B),
             title = {
                 Text(
                     if (isEditing) "Editar Registro del Vehículo" else "Registrar Gasto o Mantenimiento",
@@ -829,7 +829,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
                             showAddMaintenanceDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) {
                     Text("Guardar", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
@@ -863,7 +863,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
 
         AlertDialog(
             onDismissRequest = { showAddDocumentDialog = false },
-            containerColor = Color(0xFF181D27),
+            containerColor = Color(0xFF1E293B),
             title = {
                 Text(
                     if (isEditing) "Editar Documento / VTV" else "Cargar Documento / VTV",
@@ -1027,7 +1027,7 @@ fun MaintenanceDocsScreen(viewModel: AppViewModel) {
                             showAddDocumentDialog = false
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B))
                 ) {
                     Text("Guardar", color = Color.Black, fontWeight = FontWeight.Bold)
                 }
@@ -1092,7 +1092,7 @@ private fun MaintenanceCard(
 
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = if (isOverdue) BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.7f))
         else if (isClose) BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f))
         else null,
@@ -1270,7 +1270,7 @@ private fun DocumentCard(
 
     Card(
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF181D27)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
         border = if (isExpired) BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.7f))
         else if (isSoon) BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.7f))
         else null,

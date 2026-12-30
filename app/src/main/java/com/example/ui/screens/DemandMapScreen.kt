@@ -212,14 +212,14 @@ fun DemandMapScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF070D18))
+            .background(Color(0xFF101D35))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Cabecera compacta: estado GPS y zona manual
         Card(
             shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF101B2D)),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
             border = BorderStroke(1.dp, Color(0xFF263B56)),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -297,7 +297,7 @@ fun DemandMapScreen(
                                     }
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00C853)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text("Activar GPS", color = Color.Black, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -562,7 +562,7 @@ fun DemandMapScreen(
         if (zoneAnalysis.topProfitableZones.isNotEmpty()) {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF101B2D)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B)),
                 border = BorderStroke(1.dp, Color(0xFF263B56)),
                 modifier = Modifier.fillMaxWidth()
             ) {

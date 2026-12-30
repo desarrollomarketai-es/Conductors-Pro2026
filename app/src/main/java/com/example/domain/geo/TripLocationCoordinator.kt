@@ -268,7 +268,7 @@ class TripLocationCoordinator(
             SOURCE_GPS
         }
 
-        repository.saveRoutePoint(
+        val persisted = repository.saveRoutePointIfTripInProgress(
             TripRoutePoint(
                 tripId = expectedTripId,
                 lat = lat,
@@ -278,6 +278,7 @@ class TripLocationCoordinator(
                 source = normalizedSource
             )
         )
+        if (!persisted) return@withLock false
 
         lastSavedLat = lat
         lastSavedLng = lng

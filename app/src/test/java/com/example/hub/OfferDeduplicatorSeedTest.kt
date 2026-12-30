@@ -11,8 +11,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Un rechazo reciente debe sobrevivir al reinicio del proceso: la misma oferta
- * no puede volver a mostrarse al reabrir la app.
+ * Las ofertas rechazadas o expiradas conservan su firma tras reinicios y no
+ * vuelven a mostrarse por el mero paso del tiempo.
  */
 class OfferDeduplicatorSeedTest {
 
@@ -46,16 +46,16 @@ class OfferDeduplicatorSeedTest {
     }
 
     @Test
-    fun `un rechazo viejo ya no bloquea la oferta`() {
+    fun `un rechazo no deja de bloquear la oferta por el paso del tiempo`() {
         val rejected = offer("rejected-1", OfferState.RECHAZADA)
         val deduplicator = OfferDeduplicator(rejectionWindowMs = 60_000L)
 
         deduplicator.seed(listOf(rejected), now = t0 + 10_000L)
 
         assertTrue(
-            !deduplicator.isDuplicateOffer(
+            deduplicator.isDuplicateOffer(
                 offer("rejected-2", OfferState.DETECTADA),
-                now = t0 + 90_000L
+                now = t0 + 86_400_000L
             )
         )
     }
