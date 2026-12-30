@@ -99,7 +99,7 @@ class MasterStressSimulationTest {
     }
 
     @Test
-    fun testMasterStressSimulation500TraceableOperations() = runBlocking {
+    fun testMasterStressSimulation400TraceableOperations() = runBlocking {
         val rng = Random(20261221L)
         val platforms = listOf(HubPlatform.UBER, HubPlatform.DIDI, HubPlatform.CABIFY)
         val methods = listOf(CaptureMethod.ACCESSIBILITY, CaptureMethod.OCR, CaptureMethod.NOTIFICATION)
@@ -320,7 +320,17 @@ class MasterStressSimulationTest {
             it.origin == "Chained Origin" && it.destination == "Chained Dest"
         }
         assertEquals("Exactamente 400 operaciones deben estar persistidas en Room", 400, allRows.size)
-        assertEquals("Deben existir exactamente 500 trazas", 400, traces.size)
+        assertEquals("Deben existir exactamente 400 trazas", 400, traces.size)
+        assertEquals(
+            "Los tres agentes operativos deben participar en la simulación",
+            setOf(HubPlatform.UBER, HubPlatform.DIDI, HubPlatform.CABIFY),
+            traces.map { it.platform }.toSet()
+        )
+        assertEquals(
+            "La carga debe repartirse entre los tres agentes sin excluir ninguno",
+            listOf(133, 133, 134),
+            traces.groupingBy { it.platform }.eachCount().values.sorted()
+        )
         assertEquals(20, duplicateSuppressedCount)
         assertTrue("Debe haberse validado OfferUpdated", updatedOfferCount > 0)
         assertTrue("Debe haberse validado recuperación tras reinicio", restartRecoveryVerified)
