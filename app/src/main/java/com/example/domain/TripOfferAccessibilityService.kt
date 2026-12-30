@@ -35,7 +35,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
     private var serviceJob = SupervisorJob()
     private var serviceScope = CoroutineScope(serviceJob + Dispatchers.Default)
 
-    private var lastExtractedHash = 0
+    private var lastExtractedScreenKey = ""
     private var lastProcessTimestamp = 0L
     /**
      * Capturas repetidas de la misma oferta llegan como eventos de accesibilidad
@@ -785,11 +785,11 @@ class TripOfferAccessibilityService : AccessibilityService() {
 
         // Throttle corto solo para evitar despachar en paralelo mientras la
         // primera lectura de esta pantalla todavía se está clasificando.
-        if (textHash == lastExtractedHash && (now - lastProcessTimestamp) < 1_500L) {
+        if (screenKey == lastExtractedScreenKey && (now - lastProcessTimestamp) < 1_500L) {
             return
         }
 
-        lastExtractedHash = textHash
+        lastExtractedScreenKey = screenKey
         lastProcessTimestamp = now
 
         // Process text asynchronously via CaptureDispatcher -> HubEngine
