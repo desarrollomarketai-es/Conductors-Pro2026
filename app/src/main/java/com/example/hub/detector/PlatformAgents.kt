@@ -564,9 +564,12 @@ object CaptureDispatcher {
     private val lastDispatchByScreen = LinkedHashMap<String, Long>()
     private const val DUPLICATE_SCREEN_INTERVAL_MS = 3_500L
 
-    private fun claimDispatch(rawText: String, sourcePackage: String, now: Long): Boolean =
+    private fun claimDispatch(rawText: String, platform: HubPlatform, now: Long): Boolean =
         synchronized(dispatchLock) {
-            val key = "${sourcePackage.lowercase(Locale.ROOT)}:${OfferTextNormalizer.stableScreenHash(rawText)}"
+            // La misma oferta puede llegar desde Accessibility con el paquete nativo
+            // y desde OCR con un paquete genérico. La identidad de plataforma evita
+            // que esas dos fuentes creen claves distintas para el mismo frame.
+            val key = "${platform.name}:${OfferTextNormalizer.stableScreenHash(rawText)}"
             val previous = lastDispatchByScreen[key]
             if (previous != null && now - previous < DUPLICATE_SCREEN_INTERVAL_MS) {
                 return@synchronized false
@@ -653,7 +656,7 @@ object CaptureDispatcher {
         // Solo consumir el intervalo cuando se obtuvo una oferta válida. Un frame
         // ilegible o una pantalla ajena no debe bloquear el reintento del mismo texto.
         if (observation is AgentObservation.OfferObserved &&
-            !claimDispatch(rawText, sourcePackage, System.currentTimeMillis())
+            !claimDispatch(rawText, observation.platform, System.currentTimeMillis())
         ) {
             return null
         }
