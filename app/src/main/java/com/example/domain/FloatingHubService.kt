@@ -412,6 +412,21 @@ object UnifiedFloatingHubController {
                     changed = true
                 }
             }
+            // Reponer en la vista cualquier pendiente restaurada por HubEngine
+            // después de un fallo de persistencia. También cubre el arranque si Room
+            // publica la cola antes de que llegue el callback de presentación.
+            val retrySeconds = runCatching {
+                PreferencesManager.getInstance(ctx).getConfig().autoDismissSeconds
+            }.getOrDefault(15).coerceIn(5, 60)
+            records.forEach { record ->
+                val ref = record.hubOfferId.ifBlank { record.offerId }
+                val alreadyQueued = pendingOffersQueue.any { sameOfferOrRow(it.trip, record) }
+                val alreadyActive = activeTrips.any { sameOfferOrRow(it, record) }
+                if (ref.isNotBlank() && !alreadyQueued && !alreadyActive && !isOfferSuppressed(record)) {
+                    showOfferInternal(record, retrySeconds, testPreview = false)
+                    changed = true
+                }
+            }
             // Retirar ofertas no-preview que ya dejaron de estar pendientes en HubEngine
             val removed = pendingOffersQueue.removeAll { entry ->
                 if (entry.isTestPreview) false
@@ -743,25 +758,32 @@ object UnifiedFloatingHubController {
                 renderNow()
             },
             onAcceptOffer = { acceptedOffer ->
-                // Aceptar no es un rechazo: no agregar la oferta al registro local
-                // de supresión. Si Room falla y HubEngine restaura la pendiente,
-                // el controlador debe poder volver a mostrarla.
-                removeMatchingQueuedOffers(acceptedOffer)
-                if (pendingOffersQueue.isEmpty()) stopOfferTimer()
-                LiveOfferAssistant.clearOfferStateOnly(resetCooldown = false)
-                TripOfferAccessibilityService.instance?.onOfferAcceptedFromHub(
-                    acceptedOffer.platform,
-                    acceptedOffer.offerId
-                )
-                acceptOfferViaEngine(ctx, acceptedOffer)
+                // HubEngine reserva la identidad sincrónicamente. No retirar la
+                // tarjeta ni limpiar el detector si la oferta ya no admite aceptación.
+                val reserved = acceptOfferViaEngine(ctx, acceptedOffer)
+                if (reserved) {
+                    removeMatchingQueuedOffers(acceptedOffer)
+                    if (pendingOffersQueue.isEmpty()) stopOfferTimer()
+                    LiveOfferAssistant.clearOfferStateOnly(resetCooldown = false)
+                    TripOfferAccessibilityService.instance?.onOfferAcceptedFromHub(
+                        acceptedOffer.platform,
+                        acceptedOffer.hubOfferId.ifBlank { acceptedOffer.offerId }
+                    )
+                } else {
+                    showToast("La oferta ya no está pendiente; no se modificó el viaje.")
+                }
                 renderNow()
             },
             onDismissOffer = { dismissedOffer ->
                 val wasPreview = currentOfferEntry()?.isTestPreview == true
                 if (!wasPreview) {
-                    markSuppressed(dismissedOffer)
+                    // La supresión definitiva solo se aplica cuando Room confirma
+                    // el rechazo en HubEngine. Si falla la escritura, la pendiente
+                    // restaurada debe poder reaparecer para un nuevo intento.
                     LiveOfferAssistant.clearOfferStateOnly(resetCooldown = false)
-                    TripOfferAccessibilityService.instance?.onOfferDismissedFromHub(dismissedOffer.offerId)
+                    TripOfferAccessibilityService.instance?.onOfferDismissedFromHub(
+                        dismissedOffer.hubOfferId.ifBlank { dismissedOffer.offerId }
+                    )
                     ioScope.launch {
                         HubEngine.getInstance(ctx).rejectOfferFromHub(dismissedOffer)
                     }
@@ -864,22 +886,20 @@ object UnifiedFloatingHubController {
         layoutParams = null
     }
 
-    private fun acceptOfferViaEngine(ctx: Context, trip: TripRecord) {
+    private fun acceptOfferViaEngine(ctx: Context, trip: TripRecord): Boolean {
         val offerRef = trip.hubOfferId.ifBlank { trip.offerId }.takeIf { it.isNotBlank() }
         // Reservar la decisión de aceptación de forma síncrona antes de devolver
         // el callback de UI. Si se difiere a IO, un callback RECHAZAR atrasado de
         // otra ventana duplicada puede ganar la carrera y marcar la misma oferta
         // como rechazada aunque el conductor ya haya pulsado ACEPTAR.
-        HubEngine.getInstance(ctx).acceptOffer(
+        return HubEngine.getInstance(ctx).acceptOffer(
             offerId = offerRef,
             tripRecord = trip,
             source = TripLifecycle.SOURCE_HUD,
             actor = TripLifecycle.ACTOR_DRIVER,
             isManual = true,
             note = "Aceptada desde HUB flotante (ASIGNADO)"
-        )
-        // La confirmación y la actualización de Room son asíncronas dentro de
-        // HubEngine; los observadores de Room/cola actualizan el overlay al confirmar.
+        ) != null
     }
 
     private fun showToast(msg: String) {
