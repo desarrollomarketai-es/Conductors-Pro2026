@@ -558,6 +558,31 @@ object CaptureDispatcher {
         CabifyAgent()
     )
 
+    // Evita volver a ejecutar los parsers por el mismo frame capturado desde
+    // Accessibility/OCR en ráfagas. Una pantalla distinta se procesa de inmediato.
+    private val dispatchLock = Any()
+    private val lastDispatchByScreen = LinkedHashMap<String, Long>()
+    private const val DUPLICATE_SCREEN_INTERVAL_MS = 3_500L
+
+    private fun claimDispatch(rawText: String, sourcePackage: String, now: Long): Boolean =
+        synchronized(dispatchLock) {
+            val normalized = OfferTextNormalizer.normalize(rawText)
+            val key = "${sourcePackage.lowercase(Locale.ROOT)}:${OfferTextNormalizer.stableScreenHash(normalized)}"
+            val previous = lastDispatchByScreen[key]
+            if (previous != null && now - previous < DUPLICATE_SCREEN_INTERVAL_MS) {
+                return@synchronized false
+            }
+            lastDispatchByScreen[key] = now
+            while (lastDispatchByScreen.size > 512) {
+                val iterator = lastDispatchByScreen.entries.iterator()
+                if (iterator.hasNext()) {
+                    iterator.next()
+                    iterator.remove()
+                } else break
+            }
+            true
+        }
+
     fun isExcludedAppVariant(packageName: String): Boolean {
         val lower = packageName.lowercase(Locale.ROOT)
         return lower.contains("passenger") ||
@@ -590,6 +615,7 @@ object CaptureDispatcher {
             packageName.equals("screen_capture_ocr", ignoreCase = true) ||
             packageName.equals("test.app", ignoreCase = true)
 
+    @Synchronized
     fun dispatch(
         rawText: String,
         sourcePackage: String,
@@ -597,6 +623,9 @@ object CaptureDispatcher {
     ): AgentObservation? {
         if (rawText.isBlank()) return null
         if (AppFilterGuard.isBlockedPackage(sourcePackage)) return null
+        if (!claimDispatch(rawText, sourcePackage, System.currentTimeMillis())) {
+            return null
+        }
         if (isUnsupportedPlatformPackage(sourcePackage) || isExcludedAppVariant(sourcePackage)) return null
 
         val generic = isGenericSourcePackage(sourcePackage)
