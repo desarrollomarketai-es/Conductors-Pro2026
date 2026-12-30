@@ -567,11 +567,10 @@ object UnifiedFloatingHubController {
             // Una segunda fuente puede volver a solicitar la misma tarjeta mientras
             // ya está visible. No actualizar, no volver a seleccionarla y no reiniciar
             // su ciclo visual: una admisión repetida nunca reabre el HUB.
-            HubTrace.mark(
-                "HUD_DUPLICATE_PRESENTATION_SUPPRESSED",
-                trip.hubOfferId.ifBlank { trip.offerId },
-                "rowId" to trip.id,
-                "queueSize" to pendingOffersQueue.size
+            Log.d(
+                TAG,
+                "HUD_DUPLICATE_PRESENTATION_SUPPRESSED offer=${trip.hubOfferId.ifBlank { trip.offerId }} " +
+                    "rowId=${trip.id} queueSize=${pendingOffersQueue.size}"
             )
             return
         } else {
