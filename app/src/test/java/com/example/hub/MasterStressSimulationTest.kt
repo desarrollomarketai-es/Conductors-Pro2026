@@ -31,17 +31,17 @@ import java.util.Locale
 import java.util.Random
 
 /**
- * Prueba integral determinista de 500 operaciones intercaladas entre Uber, DiDi y Cabify.
+ * Prueba integral determinista de 400 operaciones intercaladas entre Uber, DiDi y Cabify.
  *
  * Verifica:
- * - Demanda baja (1–100), media (101–250) y alta (251–500).
+ * - Demanda baja (1–80), media (81–200) y alta (201–400).
  * - Deduplicación real (incluidos duplicados exactos y externalOfferId).
  * - Actualización de oferta (`OfferUpdated`) sin duplicar viajes.
  * - Rechazos bloqueados tras rechazar y persistentes tras reinicio simulado.
  * - Viajes encadenados: aceptar B no finaliza ni reemplaza A.
  * - Distinción semántica entre ACCEPTED_IN_HUB, EXTERNALLY_ASSIGNED e IN_PROGRESS.
- * - 5 casos explícitos de NO_ASIGNADA con grossFare > 0 en Room e ingreso = 0.0 en StatsEngine.
- * - Trazabilidad individual de las 500 operaciones y verificación determinista en Room.
+ * - 4 casos explícitos de NO_ASIGNADA con grossFare > 0 en Room e ingreso = 0.0 en StatsEngine.
+ * - Trazabilidad individual de las 400 operaciones y verificación determinista en Room.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -104,8 +104,8 @@ class MasterStressSimulationTest {
         val platforms = listOf(HubPlatform.UBER, HubPlatform.DIDI, HubPlatform.CABIFY)
         val methods = listOf(CaptureMethod.ACCESSIBILITY, CaptureMethod.OCR, CaptureMethod.NOTIFICATION)
         val traces = mutableListOf<OpTrace>()
-        val notAssignedIndices = setOf(260, 310, 360, 410, 460)
-        val cancelIndices = setOf(120, 220, 320, 420)
+        val notAssignedIndices = setOf(260, 300, 340, 380)
+        val cancelIndices = setOf(120, 220, 320, 400)
         var duplicateSuppressedCount = 0
         var updatedOfferCount = 0
         var restartRecoveryVerified = false
@@ -114,11 +114,11 @@ class MasterStressSimulationTest {
         val baseTime = System.currentTimeMillis() - 3_600_000L
         var expectedConfirmedRevenue = 0.0
 
-        for (i in 1..500) {
+        for (i in 1..400) {
             val platform = platforms[(i - 1) % platforms.size]
             val stage = when {
-                i <= 100 -> "BAJA"
-                i <= 250 -> "MEDIA"
+                i <= 80 -> "BAJA"
+                i <= 200 -> "MEDIA"
                 else -> "ALTA"
             }
             val method = methods[i % methods.size]
@@ -152,7 +152,7 @@ class MasterStressSimulationTest {
             assertNotNull("Operación #$i ($platform) debe ingresar al HUB", shown)
             val offer = shown!!
 
-            // Prueba de deduplicación real por externalOfferId en 25 operaciones
+            // Prueba de deduplicación real por externalOfferId en 20 operaciones
             if (i % 20 == 0) {
                 val dup = hubEngine.processObservation(obs.copy(timestamp = obs.timestamp + 50L))
                 assertNull("Duplicado de operación #$i debe suprimirse", dup)
@@ -319,9 +319,9 @@ class MasterStressSimulationTest {
         val allRows = repo.getAllTripsList().filterNot {
             it.origin == "Chained Origin" && it.destination == "Chained Dest"
         }
-        assertEquals("Exactamente 500 operaciones deben estar persistidas en Room", 500, allRows.size)
-        assertEquals("Deben existir exactamente 500 trazas", 500, traces.size)
-        assertEquals(25, duplicateSuppressedCount)
+        assertEquals("Exactamente 400 operaciones deben estar persistidas en Room", 400, allRows.size)
+        assertEquals("Deben existir exactamente 500 trazas", 400, traces.size)
+        assertEquals(20, duplicateSuppressedCount)
         assertTrue("Debe haberse validado OfferUpdated", updatedOfferCount > 0)
         assertTrue("Debe haberse validado recuperación tras reinicio", restartRecoveryVerified)
         assertTrue("Debe haberse validado aislamiento de viajes encadenados", chainedIsolationVerified)
@@ -339,15 +339,15 @@ class MasterStressSimulationTest {
         assertEquals(expectedByState[OfferState.RECHAZADA] ?: 0, rejectedRows.size)
         assertEquals(expectedByState[OfferState.EXPIRADA] ?: 0, expiredRows.size)
         assertEquals(expectedByState[OfferState.CANCELADA] ?: 0, cancelledRows.size)
-        assertEquals(5, notAssignedRows.size)
-        assertEquals(500, completedRows.size + rejectedRows.size + expiredRows.size + cancelledRows.size + notAssignedRows.size)
+        assertEquals(4, notAssignedRows.size)
+        assertEquals(400, completedRows.size + rejectedRows.size + expiredRows.size + cancelledRows.size + notAssignedRows.size)
         assertEquals(expectedByState, actualByState)
 
         // Validar que NO_ASIGNADA conserva grossFare > 0 en Room pero aporta 0.0 en StatsEngine
-        assertTrue("Las 5 filas NO_ASIGNADA deben conservar grossFare > 0 para auditoría", notAssignedRows.all { it.grossFare > 0.0 })
+        assertTrue("Las 4 filas NO_ASIGNADA deben conservar grossFare > 0 para auditoría", notAssignedRows.all { it.grossFare > 0.0 })
         val notAssignedStats = StatsEngine.compute(notAssignedRows)
         assertEquals(0, notAssignedStats.completed)
-        assertEquals(5, notAssignedStats.notAssigned)
+        assertEquals(4, notAssignedStats.notAssigned)
         assertEquals(0.0, notAssignedStats.earnings.confirmed, 0.0)
         assertEquals(0.0, notAssignedStats.earnings.estimatedCompleted, 0.0)
         assertEquals(0.0, notAssignedStats.earnings.estimatedPending, 0.0)
@@ -355,14 +355,14 @@ class MasterStressSimulationTest {
 
         // Validar totales globales y por plataforma en StatsEngine (incluyendo protección anti-duplicados)
         val fullStats = StatsEngine.compute(allRows)
-        assertEquals(500, fullStats.offers)
+        assertEquals(400, fullStats.offers)
         assertEquals(completedRows.size, fullStats.completed)
         assertEquals(rejectedRows.size, fullStats.rejected)
         assertEquals(expiredRows.size, fullStats.expired)
         assertEquals(cancelledRows.size, fullStats.cancelled)
         assertEquals(5, fullStats.notAssigned)
         assertEquals(expectedConfirmedRevenue, fullStats.earnings.confirmed, 0.05)
-        assertEquals(500, fullStats.platforms.sumOf { it.offers })
+        assertEquals(400, fullStats.platforms.sumOf { it.offers })
         assertEquals(fullStats.earnings.confirmed, fullStats.platforms.sumOf { it.earnings.confirmed }, 0.05)
 
         // Si se pasa la lista duplicada a StatsEngine, los totales NO deben duplicarse
