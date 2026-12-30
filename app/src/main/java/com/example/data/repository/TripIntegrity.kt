@@ -141,14 +141,20 @@ internal object TripIntegrity {
         }
 
     /** Rechazo explícito (X de la plataforma): misma fila, sin tocar el bruto. */
-    fun rejected(trip: TripRecord, now: Long): TripRecord =
-        trip.copy(
+    fun rejected(trip: TripRecord, now: Long): TripRecord {
+        // Defensa de última línea: una X/callback atrasado nunca degrada una
+        // aceptación ya confirmada, incluso si algún llamador omite su guardia.
+        if (trip.wasAccepted || OfferState.normalizeOrNull(trip.state)?.countsAsAccepted() == true) {
+            return trip
+        }
+        return trip.copy(
             wasAccepted = false,
             offerState = OfferState.RECHAZADA.name,
             state = OfferState.RECHAZADA.name,
             stateUpdatedAt = now,
             updatedAt = now
         )
+    }
 
     fun setAccepted(trip: TripRecord, wasAccepted: Boolean, now: Long): TripRecord {
         val current = OfferState.normalizeOrNull(trip.state)
