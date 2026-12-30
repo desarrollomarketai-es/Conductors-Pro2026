@@ -61,6 +61,42 @@ class OfferDeduplicatorSeedTest {
     }
 
     @Test
+    fun `misma identidad funcional se deduplica aunque cambie el ID externo y pase el tiempo`() {
+        val first = offer("external-id-a", OfferState.DETECTADA, detectedAt = t0)
+        val deduplicator = OfferDeduplicator()
+
+        assertTrue(deduplicator.isDuplicateOffer(first).not())
+        assertTrue(
+            deduplicator.isDuplicateOffer(
+                first.copy(
+                    id = "external-id-b",
+                    externalOfferId = "platform-id-changed",
+                    detectedAt = t0 + 86_400_000L
+                ),
+                now = t0 + 86_400_000L
+            )
+        )
+    }
+
+    @Test
+    fun `cambio de importe o plataforma representa una oferta diferente`() {
+        val first = offer("same-route", OfferState.DETECTADA)
+        val deduplicator = OfferDeduplicator()
+
+        assertTrue(deduplicator.isDuplicateOffer(first).not())
+        assertTrue(
+            deduplicator.isDuplicateOffer(
+                first.copy(id = "different-fare", grossFare = first.grossFare + 0.01)
+            ).not()
+        )
+        assertTrue(
+            deduplicator.isDuplicateOffer(
+                first.copy(id = "different-platform", platform = HubPlatform.DIDI)
+            ).not()
+        )
+    }
+
+    @Test
     fun `indriver se clasifica como InDrive y no como DiDi`() {
         assertEquals(HubPlatform.INDRIVE, hubPlatformForPackage("sinet.startup.indriver"))
         assertEquals(HubPlatform.DIDI, hubPlatformForPackage("com.didiglobal.driver"))
