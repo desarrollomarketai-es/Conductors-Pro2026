@@ -67,7 +67,10 @@ class HubFullLifecycleSimulationTest {
             destination = destination,
             captureMethod = CaptureMethod.ACCESSIBILITY,
             externalOfferId = externalId,
-            rawText = "SIM Uber $origin $destination $$fare"
+            rawText = "SIM Uber $origin $destination $fare",
+            sourceSignalId = "sim-uber-window:$externalId",
+            sourceSnapshotId = "sim-uber-snapshot:$timestamp",
+            sourceTreeComplete = true
         )
 
     @Test
