@@ -25,7 +25,6 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.PreferencesManager
 import com.example.data.model.TripRecord
 import com.example.data.repository.TripRepository
-import com.example.hub.detector.OfferTextNormalizer
 import com.example.hub.engine.HubEngine
 import com.example.hub.engine.TripLifecycle
 import com.example.hub.model.OfferState
@@ -237,6 +236,7 @@ class FloatingHubService : Service() {
  */
 object UnifiedFloatingHubController {
     private const val TAG = "UnifiedFloatingHub"
+    private const val MAX_PENDING_REAL_OFFERS = 3
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -244,17 +244,6 @@ object UnifiedFloatingHubController {
         val trip: TripRecord,
         var remainingSec: Int,
         val isTestPreview: Boolean
-    )
-
-    private data class SuppressedSnapshot(
-        val platform: String,
-        val grossFare: Double,
-        val distanceKm: Double,
-        val durationMinutes: Double,
-        val normOrigin: String,
-        val normDestination: String,
-        val suppressedAt: Long,
-        var lastSeenAt: Long
     )
 
     data class HubSnapshot(
@@ -277,7 +266,6 @@ object UnifiedFloatingHubController {
     private var selectedOfferIdx: Int = 0
 
     private val suppressedOfferIds = LinkedHashMap<String, Long>()
-    private val suppressedSnapshots = mutableListOf<SuppressedSnapshot>()
 
     private fun currentOfferEntry(): QueuedOffer? {
         if (pendingOffersQueue.isEmpty()) return null
@@ -574,6 +562,20 @@ object UnifiedFloatingHubController {
             )
             return
         } else {
+            if (!testPreview && pendingOffersQueue.count { !it.isTestPreview } >= MAX_PENDING_REAL_OFFERS) {
+                val evictIndex = pendingOffersQueue.indexOfFirst { !it.isTestPreview }
+                if (evictIndex >= 0) {
+                    val evicted = pendingOffersQueue.removeAt(evictIndex)
+                    appContext?.let { ctx ->
+                        HubEngine.getInstance(ctx).expireOfferFromHub(evicted.trip)
+                    }
+                    if (selectedOfferIdx > evictIndex) selectedOfferIdx--
+                    else if (selectedOfferIdx == evictIndex) {
+                        selectedOfferIdx = selectedOfferIdx.coerceAtMost((pendingOffersQueue.size - 1).coerceAtLeast(0))
+                    }
+                    Log.w(TAG, "HUB_QUEUE_CAP_EVICT offer=${evicted.trip.hubOfferId.ifBlank { evicted.trip.offerId }}")
+                }
+            }
             val wasEmpty = pendingOffersQueue.isEmpty()
             pendingOffersQueue.add(QueuedOffer(trip, ttl, testPreview))
             selectedOfferIdx = pendingOffersQueue.lastIndex
@@ -594,19 +596,15 @@ object UnifiedFloatingHubController {
         if (a.id > 0L && b.id > 0L && a.id == b.id) return true
         val aIds = listOf(a.offerId, a.hubOfferId).filter { it.isNotBlank() }
         val bIds = listOf(b.offerId, b.hubOfferId).filter { it.isNotBlank() }
-        if (aIds.any { it in bIds }) return true
-        // El ID externo puede variar entre capturas de la misma oferta.
-        // La cola usa la misma firma estricta que el motor: plataforma, centavos y ruta.
-        return matchesSnapshot(buildSnapshot(a), b)
+        return aIds.any { it in bIds }
     }
 
     private fun removeMatchingQueuedOffers(trip: TripRecord): Boolean {
-        val snap = buildSnapshot(trip)
-        // Preservar la oferta que estaba seleccionada si el callback tardío elimina
-        // otra tarjeta anterior de la cola; evita saltar la siguiente oferta legítima.
+        // Preservar la oferta seleccionada si un callback tardío elimina otra
+        // tarjeta. Solo la identidad persistida exacta puede retirar una entrada.
         val selectedBefore = currentOfferEntry()?.trip
         val removed = pendingOffersQueue.removeAll { entry ->
-            !entry.isTestPreview && (sameOfferOrRow(entry.trip, trip) || matchesSnapshot(snap, entry.trip))
+            !entry.isTestPreview && sameOfferOrRow(entry.trip, trip)
         }
         if (removed) {
             val preservedIndex = selectedBefore?.let { selected ->
@@ -625,9 +623,8 @@ object UnifiedFloatingHubController {
         mainHandler.removeCallbacks(countdownRunnable)
     }
 
-    // La supresión replica la identidad canónica de una oferta. No se vence
-    // por tiempo: el HUB no debe volver a presentar la misma oferta idéntica.
-    private fun purgeSuppressed(now: Long) = Unit
+    // La supresión de presentación se limita al ID de esta instancia admitida.
+    // Nunca compara tarifa/ruta: una instancia nueva con los mismos datos debe pasar.
 
     private fun isOfferSuppressed(trip: TripRecord): Boolean {
         val now = System.currentTimeMillis()
@@ -635,11 +632,6 @@ object UnifiedFloatingHubController {
         val ids = listOf(trip.offerId, trip.hubOfferId).filter { it.isNotBlank() }
         if (ids.any { suppressedOfferIds.containsKey(it) }) {
             ids.forEach { if (suppressedOfferIds.containsKey(it)) suppressedOfferIds[it] = now }
-            return true
-        }
-        val match = suppressedSnapshots.firstOrNull { matchesSnapshot(it, trip) }
-        if (match != null) {
-            match.lastSeenAt = now
             return true
         }
         return false
@@ -668,24 +660,6 @@ object UnifiedFloatingHubController {
         if (trip.id > 0L) {
             suppressedOfferIds["row:${trip.id}"] = now
         }
-        suppressedSnapshots.removeAll { matchesSnapshot(it, trip) }
-        suppressedSnapshots.add(buildSnapshot(trip))
-    }
-
-    private fun matchesSnapshot(snap: SuppressedSnapshot, trip: TripRecord): Boolean {
-        val incomingPlatform = trip.platform.trim().uppercase(java.util.Locale.ROOT)
-        if (snap.platform != incomingPlatform) return false
-
-        val snapCents = kotlin.math.round(snap.grossFare * 100.0).toLong()
-        val incomingCents = kotlin.math.round(trip.grossFare * 100.0).toLong()
-        if (snapCents != incomingCents) return false
-
-        val incomingOrigin = OfferTextNormalizer.normalizeAddress(trip.origin)
-        val incomingDestination = OfferTextNormalizer.normalizeAddress(trip.destination)
-        if (snap.normOrigin.isEmpty() || incomingOrigin.isEmpty()) return false
-        if (snap.normDestination.isEmpty() || incomingDestination.isEmpty()) return false
-
-        return snap.normOrigin == incomingOrigin && snap.normDestination == incomingDestination
     }
 
     private fun renderNow() {
