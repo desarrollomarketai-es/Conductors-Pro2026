@@ -145,7 +145,10 @@ class MasterStressSimulationTest {
                 destination = "Destino Barrio $i",
                 captureMethod = method,
                 externalOfferId = extId,
-                rawText = "${platform.displayName} $$fare $distKm km ${mins.toInt()} min"
+                rawText = "${platform.displayName} $fare $distKm km ${mins.toInt()} min",
+                sourceSignalId = "sim-source:${platform.name}:$extId",
+                sourceSnapshotId = "sim-snapshot:${platform.name}:$i",
+                sourceTreeComplete = true
             )
 
             val shown = hubEngine.processObservation(obs)
@@ -228,7 +231,10 @@ class MasterStressSimulationTest {
                             origin = "Chained Origin",
                             destination = "Chained Dest",
                             captureMethod = CaptureMethod.ACCESSIBILITY,
-                            externalOfferId = "chained-check-probe"
+                            externalOfferId = "chained-check-probe",
+                            sourceSignalId = "sim-source:DIDI:chained-check-probe",
+                            sourceSnapshotId = "sim-snapshot:DIDI:chained-check-probe",
+                            sourceTreeComplete = true
                         )
                         val probeOffer = hubEngine.processObservation(chainedObs)
                         assertNotNull(probeOffer)
