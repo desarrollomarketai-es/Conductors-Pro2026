@@ -35,7 +35,8 @@ class HubDatabase private constructor(context: Context) {
     suspend fun persistSourceSignal(
         platform: HubPlatform,
         sourceSignalId: String,
-        offerId: String
+        offerId: String,
+        observedAt: Long
     ) {
         require(sourceSignalId.isNotBlank())
         appDb.sourceSignalDao().upsert(
@@ -44,7 +45,7 @@ class HubDatabase private constructor(context: Context) {
                 sourceSignalId = sourceSignalId,
                 offerId = offerId,
                 active = true,
-                updatedAt = System.currentTimeMillis()
+                updatedAt = observedAt
             )
         )
     }
