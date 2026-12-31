@@ -66,6 +66,7 @@ class OfferPresenceCoordinatorTest {
             PresenceAdmission.ADMITTED_NEW_INSTANCE,
             coordinator.observeVisible(HubPlatform.UBER, original, "A")
         )
+        assertFalse(coordinator.observeAbsent(HubPlatform.UBER))
         assertTrue(coordinator.observeAbsent(HubPlatform.UBER))
         assertNull(coordinator.snapshot(HubPlatform.UBER))
 
