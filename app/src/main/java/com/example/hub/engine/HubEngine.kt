@@ -398,37 +398,6 @@ class HubEngine private constructor(context: Context) {
         if (obs.platform !in CaptureDispatcher.SUPPORTED_PLATFORMS) {
             return null
         }
-        val sourceSignalId = obs.sourceSignalId?.trim().orEmpty()
-        val sourceSnapshotId = obs.sourceSnapshotId?.trim().orEmpty()
-        val presenceSignature = OfferPresenceSignature.create(
-            platform = obs.platform,
-            fare = obs.grossFare,
-            origin = obs.origin,
-            destination = obs.destination
-        )
-        val admission = centralOfferEvaluator.evaluate(
-            CentralOfferObservation(
-                platform = obs.platform,
-                sourceSignalId = sourceSignalId,
-                signature = presenceSignature,
-                state = SourceSignalState.VISIBLE,
-                snapshotId = sourceSnapshotId,
-                treeComplete = obs.sourceTreeComplete
-            )
-        )
-        if (admission != CentralOfferDecision.ADMIT_NEW_INSTANCE) {
-            HubTrace.mark(
-                "CENTRAL_EVALUATOR_BLOCK",
-                sourceSignalId.ifBlank { obs.externalOfferId },
-                "platform" to obs.platform.name,
-                "decision" to admission.name,
-                "snapshot" to sourceSnapshotId.ifBlank { "<missing>" },
-                "treeComplete" to obs.sourceTreeComplete,
-                "capture" to obs.captureMethod.name
-            )
-            return null
-        }
-
         val event = DetectorEvent.OfferDetected(
             platform = obs.platform,
             rawText = obs.rawText,
@@ -461,6 +430,37 @@ class HubEngine private constructor(context: Context) {
             )
             return null
         }
+        val sourceSignalId = obs.sourceSignalId?.trim().orEmpty()
+        val sourceSnapshotId = obs.sourceSnapshotId?.trim().orEmpty()
+        val presenceSignature = OfferPresenceSignature.create(
+            platform = obs.platform,
+            fare = obs.grossFare,
+            origin = obs.origin,
+            destination = obs.destination
+        )
+        val admission = centralOfferEvaluator.evaluate(
+            CentralOfferObservation(
+                platform = obs.platform,
+                sourceSignalId = sourceSignalId,
+                signature = presenceSignature,
+                state = SourceSignalState.VISIBLE,
+                snapshotId = sourceSnapshotId,
+                treeComplete = obs.sourceTreeComplete
+            )
+        )
+        if (admission != CentralOfferDecision.ADMIT_NEW_INSTANCE) {
+            HubTrace.mark(
+                "CENTRAL_EVALUATOR_BLOCK",
+                sourceSignalId.ifBlank { obs.externalOfferId },
+                "platform" to obs.platform.name,
+                "decision" to admission.name,
+                "snapshot" to sourceSnapshotId.ifBlank { "<missing>" },
+                "treeComplete" to obs.sourceTreeComplete,
+                "capture" to obs.captureMethod.name
+            )
+            return null
+        }
+
         // La identidad de instancia ya fue resuelta por CentralOfferEvaluator.
         // No volver a bloquear por firma funcional: una señal idéntica reaparecida
         // tras dos ausencias completas debe poder admitirse como nueva instancia.
