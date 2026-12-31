@@ -67,107 +67,141 @@ class TripOfferAccessibilityService : AccessibilityService() {
             try {
                 val captureTs = System.currentTimeMillis()
                 val captureUptimeMs = android.os.SystemClock.uptimeMillis()
-                val root = rootInActiveWindow
-                if (root != null) {
-                    val rootPkg = root.packageName?.toString()?.lowercase(Locale.ROOT) ?: ""
-                    if (rootPkg.contains("uber")) {
-                        val sb = StringBuilder()
-                        // La ausencia solo es evidencia cuando se pudo leer todo el
-                        // árbol. Un hijo inaccesible, excepción o límite de profundidad
-                        // convierte esta captura en UNKNOWN, nunca en "oferta retirada".
-                        fun collectText(node: AccessibilityNodeInfo?, depth: Int): Boolean {
-                            if (node == null || depth > 40) return false
-                            return try {
-                                node.text?.let { sb.append(it).append(' ') }
-                                node.contentDescription?.let { sb.append(it).append(' ') }
-                                val childCount = node.childCount
-                                for (i in 0 until childCount) {
-                                    val child = try { node.getChild(i) } catch (_: Throwable) { null }
-                                        ?: return false
-                                    val childComplete = try {
-                                        collectText(child, depth + 1)
-                                    } finally {
-                                        try { child.recycle() } catch (_: Throwable) {}
-                                    }
-                                    if (!childComplete) return false
-                                }
-                                true
-                            } catch (_: Throwable) {
-                                false
+                // Leer ventanas interactivas de la app conductora, no solo
+                // rootInActiveWindow: el overlay propio puede tener el foco y
+                // ocultar la ventana fuente aunque Uber siga mostrando la oferta.
+                val sourceWindows = try { windows } catch (_: Throwable) { null }
+                if (sourceWindows == null) {
+                    HubTrace.mark(
+                        "WATCHER_VISIBILITY_UNKNOWN",
+                        rejectionDetector.activeRef(HubPlatform.UBER),
+                        "reason" to "interactive windows unavailable"
+                    )
+                    watcherHandler.postDelayed(this, 500L)
+                    return
+                }
+
+                val combinedText = StringBuilder()
+                var sourceWindowRecovered = false
+                var treeComplete = true
+                var sourceWindowCount = 0
+
+                fun collectText(node: AccessibilityNodeInfo?, depth: Int, output: StringBuilder): Boolean {
+                    if (node == null || depth > 40) return false
+                    return try {
+                        node.text?.let { output.append(it).append(' ') }
+                        node.contentDescription?.let { output.append(it).append(' ') }
+                        val childCount = node.childCount
+                        for (i in 0 until childCount) {
+                            val child = try { node.getChild(i) } catch (_: Throwable) { null }
+                                ?: return false
+                            val childComplete = try {
+                                collectText(child, depth + 1, output)
+                            } finally {
+                                try { child.recycle() } catch (_: Throwable) {}
                             }
+                            if (!childComplete) return false
                         }
-                        val treeComplete = collectText(root, 0)
-                        val screenText = sb.toString().trim()
-                        if (treeComplete && screenText.length >= 15) {
-                            val isEarningsScreen = AppFilterGuard.isEarningsOrWalletScreen(screenText)
-                            val hasOffer = !isEarningsScreen && AppFilterGuard.hasAuthenticDriverOfferBrand(
-                                screenText,
-                                "com.ubercab.driver"
-                            )
-                            val inProgress = !isEarningsScreen && com.example.hub.detector.CaptureDispatcher
-                                .detectInProgressScreen(
-                                    sourcePackage = "com.ubercab.driver",
-                                    screenText = screenText,
-                                    signalTimestamp = captureTs,
-                                    signalUptimeMs = captureUptimeMs
-                                ) != null
-                            // No inferir ausencia por la mera falta de palabras de oferta.
-                            // Solo una pantalla explícita de saldo/ganancias o viaje en curso
-                            // puede alimentar el detector como señal negativa completa.
-                            val explicitNonOfferScreen = isEarningsScreen || inProgress
-                            if (!hasOffer && !explicitNonOfferScreen) {
-                                HubTrace.mark(
-                                    "WATCHER_VISIBILITY_UNKNOWN",
-                                    rejectionDetector.activeRef(HubPlatform.UBER),
-                                    "pkg" to rootPkg,
-                                    "chars" to screenText.length,
-                                    "treeComplete" to treeComplete
+                        true
+                    } catch (_: Throwable) {
+                        false
+                    }
+                }
+
+                for (window in sourceWindows) {
+                    val root = try { window.root } catch (_: Throwable) { null } ?: continue
+                    try {
+                        val rootPkg = root.packageName?.toString()?.lowercase(Locale.ROOT) ?: ""
+                        if (!rootPkg.contains("uber") || !isDriverPackage(rootPkg)) continue
+                        sourceWindowRecovered = true
+                        sourceWindowCount++
+                        if (!collectText(root, 0, combinedText)) treeComplete = false
+                    } finally {
+                        try { root.recycle() } catch (_: Throwable) {}
+                    }
+                }
+
+                if (!sourceWindowRecovered || !treeComplete) {
+                    HubTrace.mark(
+                        "WATCHER_VISIBILITY_UNKNOWN",
+                        rejectionDetector.activeRef(HubPlatform.UBER),
+                        "sourceWindowRecovered" to sourceWindowRecovered,
+                        "treeComplete" to treeComplete,
+                        "sourceWindowCount" to sourceWindowCount
+                    )
+                    watcherHandler.postDelayed(this, 500L)
+                    return
+                }
+
+                val screenText = combinedText.toString().trim()
+                if (screenText.length >= 15) {
+                    val isEarningsScreen = AppFilterGuard.isEarningsOrWalletScreen(screenText)
+                    val hasOffer = !isEarningsScreen && AppFilterGuard.hasAuthenticDriverOfferBrand(
+                        screenText,
+                        "com.ubercab.driver"
+                    )
+                    val inProgress = !isEarningsScreen && com.example.hub.detector.CaptureDispatcher
+                        .detectInProgressScreen(
+                            sourcePackage = "com.ubercab.driver",
+                            screenText = screenText,
+                            signalTimestamp = captureTs,
+                            signalUptimeMs = captureUptimeMs
+                        ) != null
+                    // No inferir ausencia por la mera falta de palabras de oferta.
+                    // Solo una pantalla explícita de saldo/ganancias o viaje en curso
+                    // puede alimentar el detector como señal negativa completa.
+                    val explicitNonOfferScreen = isEarningsScreen || inProgress
+                    if (!hasOffer && !explicitNonOfferScreen) {
+                        HubTrace.mark(
+                            "WATCHER_VISIBILITY_UNKNOWN",
+                            rejectionDetector.activeRef(HubPlatform.UBER),
+                            "chars" to screenText.length,
+                            "treeComplete" to treeComplete,
+                            "sourceWindowCount" to sourceWindowCount
+                        )
+                        watcherHandler.postDelayed(this, 500L)
+                        return
+                    }
+                    val decision = rejectionDetector.onPresence(
+                        OfferPresenceObservation(
+                            platform = HubPlatform.UBER,
+                            visible = hasOffer,
+                            now = System.currentTimeMillis(),
+                            inProgressSignal = inProgress
+                        )
+                    )
+                    val decisionLabel = when (decision) {
+                        is RejectionDecision.Rejected -> "REJECTED"
+                        is RejectionDecision.Ignored -> "IGNORED:${decision.reason}"
+                        RejectionDecision.None -> "NONE"
+                    }
+                    HubTrace.mark(
+                        "WATCHER_TICK",
+                        rejectionDetector.activeRef(HubPlatform.UBER),
+                        "len" to screenText.length,
+                        "visible" to hasOffer,
+                        "inProgress" to inProgress,
+                        "sourceWindowCount" to sourceWindowCount,
+                        "decision" to decisionLabel
+                    )
+                    if (decision is RejectionDecision.Rejected) {
+                        Log.i(
+                            TAG,
+                            "UBER_WATCHER: rechazo confirmado (${decision.evidence}). Cerrando oferta."
+                        )
+                        try {
+                            com.example.hub.engine.HubEngine.getInstance(applicationContext)
+                                .processObservation(
+                                    com.example.hub.detector.AgentObservation.OfferClosed(
+                                        platform = HubPlatform.UBER,
+                                        reason = decision.evidence,
+                                        offerRef = decision.offerRef
+                                    )
                                 )
-                                watcherHandler.postDelayed(this, 500L)
-                                return
-                            }
-                            val decision = rejectionDetector.onPresence(
-                                OfferPresenceObservation(
-                                    platform = HubPlatform.UBER,
-                                    visible = hasOffer,
-                                    now = System.currentTimeMillis(),
-                                    inProgressSignal = inProgress
-                                )
-                            )
-                            val decisionLabel = when (decision) {
-                                is RejectionDecision.Rejected -> "REJECTED"
-                                is RejectionDecision.Ignored -> "IGNORED:${decision.reason}"
-                                RejectionDecision.None -> "NONE"
-                            }
-                            HubTrace.mark(
-                                "WATCHER_TICK",
-                                rejectionDetector.activeRef(HubPlatform.UBER),
-                                "pkg" to rootPkg,
-                                "len" to screenText.length,
-                                "visible" to hasOffer,
-                                "inProgress" to inProgress,
-                                "decision" to decisionLabel
-                            )
-                            if (decision is RejectionDecision.Rejected) {
-                                Log.i(
-                                    TAG,
-                                    "UBER_WATCHER: rechazo confirmado (${decision.evidence}). Cerrando oferta."
-                                )
-                                try {
-                                    com.example.hub.engine.HubEngine.getInstance(applicationContext)
-                                        .processObservation(
-                                            com.example.hub.detector.AgentObservation.OfferClosed(
-                                                platform = HubPlatform.UBER,
-                                                reason = decision.evidence,
-                                                offerRef = decision.offerRef
-                                            )
-                                        )
-                                } catch (_: Exception) {}
-                                LiveOfferAssistant.dismissFloatingOverlay(resetCooldown = false)
-                                isOfferWatcherRunning = false
-                                return
-                            }
-                        }
+                        } catch (_: Exception) {}
+                        LiveOfferAssistant.dismissFloatingOverlay(resetCooldown = false)
+                        isOfferWatcherRunning = false
+                        return
                     }
                 }
             } catch (_: Exception) {}
