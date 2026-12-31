@@ -80,6 +80,8 @@ class HubEngine private constructor(context: Context) {
     val completedTrips: StateFlow<List<HubTrip>> = tripRepository.completedTrips
 
     private val pendingLock = Any()
+    /** Vincula cada tarjeta admitida con su identidad estructural en la app fuente. */
+    private val sourceSignalByOfferId = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** Evita aceptar dos veces la misma oferta mientras Room confirma la transacción. */
     private val acceptingOfferIds = mutableSetOf<String>()
     private val rejectingOfferIds = mutableSetOf<String>()
@@ -265,23 +267,22 @@ class HubEngine private constructor(context: Context) {
                 rawText = obs.rawText.ifBlank { current.rawText },
                 stateUpdatedAt = obs.timestamp
             )
-            val record = _pendingOfferRecords.value.firstOrNull {
-                it.hubOfferId == current.id || it.offerId == current.id
-            }
-            Triple(current, patched, record)
+            current to patched
         } ?: return null
 
-        val (current, patched, persistedRecord) = update
-        val currentSignature = deduplicator.signatureOf(current)
-        val patchedSignature = deduplicator.signatureOf(patched)
-        val identityChanged = currentSignature != null &&
-            patchedSignature != null &&
-            currentSignature != patchedSignature
-        if (identityChanged) {
-            // Un cambio de tarifa o de ruta cambia la identidad funcional:
-            // cerrar la oferta anterior y procesar una oferta nueva, aunque el
-            // proveedor reutilice el mismo identificador externo.
-            val oldRecord = persistedRecord ?: TripRecord(
+        val (current, patched) = update
+        val knownSourceSignal = sourceSignalByOfferId[current.id]
+        val incomingSourceSignal = obs.sourceSignalId?.trim().orEmpty()
+        val sourceInstanceChanged = knownSourceSignal != null &&
+            incomingSourceSignal.isNotBlank() &&
+            incomingSourceSignal != knownSourceSignal
+
+        if (sourceInstanceChanged) {
+            val oldRecord = synchronized(pendingLock) {
+                _pendingOfferRecords.value.firstOrNull {
+                    it.hubOfferId == current.id || it.offerId == current.id
+                }
+            } ?: TripRecord(
                 timestamp = current.detectedAt,
                 platform = current.platform.displayName,
                 grossFare = current.grossFare,
@@ -308,13 +309,18 @@ class HubEngine private constructor(context: Context) {
                     captureMethod = obs.captureMethod,
                     externalOfferId = obs.externalOfferId ?: current.externalOfferId,
                     rawText = obs.rawText.ifBlank { current.rawText },
-                    sourceSignalId = obs.sourceSignalId,
+                    sourceSignalId = incomingSourceSignal,
                     sourceSnapshotId = obs.sourceSnapshotId,
                     sourceTreeComplete = obs.sourceTreeComplete
                 )
             )
         }
+        if (knownSourceSignal == null && incomingSourceSignal.isNotBlank() && obs.sourceTreeComplete) {
+            sourceSignalByOfferId[current.id] = incomingSourceSignal
+        }
 
+        // Cambios de tarifa/ruta dentro de la misma identidad estructural son
+        // actualizaciones de la oferta actual, no una nueva instancia.
         val updatedOffer = patched
         synchronized(pendingLock) {
             val idx = _pendingOffers.value.indexOfFirst { it.id == current.id }
@@ -493,6 +499,7 @@ class HubEngine private constructor(context: Context) {
         )
 
         offerRepository.addOffer(shownOffer)
+        sourceSignalByOfferId[shownOffer.id] = sourceSignalId
         enqueuePendingOffer(shownOffer, provisionalRecord)
 
         HubTrace.mark(
@@ -1523,6 +1530,7 @@ class HubEngine private constructor(context: Context) {
             _pendingOffers.value = nextOffers
             _pendingOfferRecords.value = nextRecords
             _currentOffer.value = nextOffers.lastOrNull()
+            sourceSignalByOfferId.remove(offerId)
         }
     }
 
@@ -1538,6 +1546,7 @@ class HubEngine private constructor(context: Context) {
             _pendingOffers.value = nextOffers
             _pendingOfferRecords.value = nextRecords
             _currentOffer.value = nextOffers.lastOrNull()
+            sourceSignalByOfferId.remove(targetOffer.id)
         }
     }
 
@@ -1548,6 +1557,7 @@ class HubEngine private constructor(context: Context) {
             _currentOffer.value = null
             acceptingOfferIds.clear()
             rejectingOfferIds.clear()
+            sourceSignalByOfferId.clear()
         }
     }
 
