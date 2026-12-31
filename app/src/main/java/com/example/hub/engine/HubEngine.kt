@@ -221,19 +221,11 @@ class HubEngine private constructor(context: Context) {
     }
 
     private fun evaluateSourcePresence(obs: AgentObservation.SourcePresenceObserved) {
-        val signature = if (obs.state == SourceSignalState.VISIBLE) {
-            val current = synchronized(pendingLock) {
-                _pendingOffers.value.firstOrNull { it.platform == obs.platform }
-            }
-            current?.let {
-                OfferPresenceSignature.create(it.platform, it.grossFare, it.origin, it.destination)
-            }
-        } else null
         val decision = centralOfferEvaluator.evaluate(
             CentralOfferObservation(
                 platform = obs.platform,
                 sourceSignalId = obs.sourceSignalId,
-                signature = signature,
+                signature = obs.signature,
                 state = obs.state,
                 snapshotId = obs.snapshotId,
                 treeComplete = obs.treeComplete
@@ -315,7 +307,10 @@ class HubEngine private constructor(context: Context) {
                     destination = obs.destination?.takeIf { it.isNotBlank() } ?: current.destination,
                     captureMethod = obs.captureMethod,
                     externalOfferId = obs.externalOfferId ?: current.externalOfferId,
-                    rawText = obs.rawText.ifBlank { current.rawText }
+                    rawText = obs.rawText.ifBlank { current.rawText },
+                    sourceSignalId = obs.sourceSignalId,
+                    sourceSnapshotId = obs.sourceSnapshotId,
+                    sourceTreeComplete = obs.sourceTreeComplete
                 )
             )
         }
