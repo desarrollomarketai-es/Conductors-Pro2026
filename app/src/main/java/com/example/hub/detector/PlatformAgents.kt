@@ -646,7 +646,10 @@ object CaptureDispatcher {
     fun dispatch(
         rawText: String,
         sourcePackage: String,
-        captureMethod: CaptureMethod
+        captureMethod: CaptureMethod,
+        sourceSignalId: String? = null,
+        sourceSnapshotId: String? = null,
+        sourceTreeComplete: Boolean = false
     ): AgentObservation? {
         if (rawText.isBlank()) return null
         if (AppFilterGuard.isBlockedPackage(sourcePackage)) return null
@@ -685,7 +688,15 @@ object CaptureDispatcher {
         ) {
             return null
         }
-        return observation
+        return if (observation is AgentObservation.OfferObserved) {
+            observation.copy(
+                sourceSignalId = sourceSignalId,
+                sourceSnapshotId = sourceSnapshotId,
+                sourceTreeComplete = sourceTreeComplete
+            )
+        } else {
+            observation
+        }
     }
 
     fun detectAcceptanceClick(
