@@ -16,6 +16,7 @@ import com.example.data.model.DailyShiftSummary
 import com.example.data.model.DriverDocument
 import com.example.data.model.MaintenanceLog
 import com.example.data.model.ProcessedOfferEntity
+import com.example.data.model.SourceSignalEntity
 import com.example.data.model.TripIncident
 import com.example.data.model.TripRecord
 import com.example.data.model.TripRoutePoint
@@ -465,6 +466,21 @@ interface ProcessedOfferDao {
 }
 
 @Dao
+interface SourceSignalDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(signal: SourceSignalEntity)
+
+    @Query("SELECT * FROM source_signal_presence WHERE active = 1")
+    suspend fun getActiveSignals(): List<SourceSignalEntity>
+
+    @Query("UPDATE source_signal_presence SET active = 0, updatedAt = :updatedAt WHERE platform = :platform AND sourceSignalId = :sourceSignalId AND active = 1")
+    suspend fun markInactive(platform: String, sourceSignalId: String, updatedAt: Long): Int
+
+    @Query("SELECT * FROM source_signal_presence WHERE platform = :platform AND sourceSignalId = :sourceSignalId LIMIT 1")
+    suspend fun find(platform: String, sourceSignalId: String): SourceSignalEntity?
+}
+
+@Dao
 interface TripIncidentDao {
     @Query("SELECT * FROM trip_incidents ORDER BY createdAt DESC, id DESC")
     fun getAllFlow(): Flow<List<TripIncident>>
@@ -510,9 +526,10 @@ interface TripIncidentDao {
         TripStateEvent::class,
         TripRoutePoint::class,
         WorkSession::class,
-        TripIncident::class
+        TripIncident::class,
+        SourceSignalEntity::class
     ],
-    version = 19,
+    version = 20,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -525,6 +542,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun tripRoutePointDao(): TripRoutePointDao
     abstract fun workSessionDao(): WorkSessionDao
     abstract fun tripIncidentDao(): TripIncidentDao
+    abstract fun sourceSignalDao(): SourceSignalDao
 
     companion object {
         @Volatile
@@ -1103,6 +1121,27 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS source_signal_presence (
+                        platform TEXT NOT NULL,
+                        sourceSignalId TEXT NOT NULL,
+                        offerId TEXT NOT NULL DEFAULT '',
+                        active INTEGER NOT NULL DEFAULT 1,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(platform, sourceSignalId)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_source_signal_presence_active " +
+                        "ON source_signal_presence(active)"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -1115,7 +1154,7 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
                         MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
                         MIGRATION_8_10, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13
-                        , MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19
+                        , MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20
                     )
                     // Sin fallback destructivo: una migración faltante debe fallar de forma
                     // explícita antes que borrar los datos del conductor.
