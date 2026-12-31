@@ -60,7 +60,7 @@ class HubDatabase private constructor(context: Context) {
     ): Boolean = appDb.sourceSignalDao().markInactive(
         platform = platform.name,
         sourceSignalId = sourceSignalId,
-        updatedAt = observedAt
+        observedAt = observedAt
     ) > 0
 
 
