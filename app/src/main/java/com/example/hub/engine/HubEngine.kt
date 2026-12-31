@@ -8,6 +8,11 @@ import com.example.hub.data.OfferRepository
 import com.example.hub.data.toHubOffer
 import com.example.hub.data.toHubTrip
 import com.example.hub.detector.AgentObservation
+import com.example.hub.detector.CentralOfferEvaluator
+import com.example.hub.detector.CentralOfferObservation
+import com.example.hub.detector.CentralOfferDecision
+import com.example.hub.detector.OfferPresenceSignature
+import com.example.hub.detector.SourceSignalState
 import com.example.hub.detector.CaptureDispatcher
 import com.example.hub.diagnostics.HubTrace
 import com.example.hub.model.CaptureMethod
@@ -50,6 +55,12 @@ class HubEngine private constructor(context: Context) {
         maxSignatures = 10_000
     )
     val tripManager = TripManager(tripRepository, deduplicator, db)
+
+    /**
+     * Autoridad única de admisión. No usa tarifa/ruta como identidad de instancia:
+     * exige identidad estructural de la señal fuente y snapshots auditados.
+     */
+    private val centralOfferEvaluator = CentralOfferEvaluator(requiredAbsentSnapshots = 2)
 
     private val _pendingOffers = MutableStateFlow<List<HubOffer>>(emptyList())
     val pendingOffers: StateFlow<List<HubOffer>> = _pendingOffers.asStateFlow()
@@ -113,6 +124,10 @@ class HubEngine private constructor(context: Context) {
         }
         return when (obs) {
             is AgentObservation.OfferObserved -> handleOfferObserved(obs)
+            is AgentObservation.SourcePresenceObserved -> {
+                evaluateSourcePresence(obs)
+                null
+            }
             is AgentObservation.OfferUpdated -> handleOfferUpdated(obs)
             is AgentObservation.OfferExpired -> {
                 val targetId = resolvePendingOfferRef(obs.platform, obs.offerRef, "EXPIRE")
@@ -203,6 +218,36 @@ class HubEngine private constructor(context: Context) {
                 null
             }
         }
+    }
+
+    private fun evaluateSourcePresence(obs: AgentObservation.SourcePresenceObserved) {
+        val signature = if (obs.state == SourceSignalState.VISIBLE) {
+            val current = synchronized(pendingLock) {
+                _pendingOffers.value.firstOrNull { it.platform == obs.platform }
+            }
+            current?.let {
+                OfferPresenceSignature.create(it.platform, it.grossFare, it.origin, it.destination)
+            }
+        } else null
+        val decision = centralOfferEvaluator.evaluate(
+            CentralOfferObservation(
+                platform = obs.platform,
+                sourceSignalId = obs.sourceSignalId,
+                signature = signature,
+                state = obs.state,
+                snapshotId = obs.snapshotId,
+                treeComplete = obs.treeComplete
+            )
+        )
+        HubTrace.mark(
+            "CENTRAL_SOURCE_PRESENCE",
+            obs.sourceSignalId,
+            "platform" to obs.platform.name,
+            "state" to obs.state.name,
+            "decision" to decision.name,
+            "snapshot" to obs.snapshotId,
+            "treeComplete" to obs.treeComplete
+        )
     }
 
     private fun handleOfferUpdated(obs: AgentObservation.OfferUpdated): HubOffer? {
@@ -353,6 +398,37 @@ class HubEngine private constructor(context: Context) {
         if (obs.platform !in CaptureDispatcher.SUPPORTED_PLATFORMS) {
             return null
         }
+        val sourceSignalId = obs.sourceSignalId?.trim().orEmpty()
+        val sourceSnapshotId = obs.sourceSnapshotId?.trim().orEmpty()
+        val presenceSignature = OfferPresenceSignature.create(
+            platform = obs.platform,
+            fare = obs.grossFare,
+            origin = obs.origin,
+            destination = obs.destination
+        )
+        val admission = centralOfferEvaluator.evaluate(
+            CentralOfferObservation(
+                platform = obs.platform,
+                sourceSignalId = sourceSignalId,
+                signature = presenceSignature,
+                state = SourceSignalState.VISIBLE,
+                snapshotId = sourceSnapshotId,
+                treeComplete = obs.sourceTreeComplete
+            )
+        )
+        if (admission != CentralOfferDecision.ADMIT_NEW_INSTANCE) {
+            HubTrace.mark(
+                "CENTRAL_EVALUATOR_BLOCK",
+                sourceSignalId.ifBlank { obs.externalOfferId },
+                "platform" to obs.platform.name,
+                "decision" to admission.name,
+                "snapshot" to sourceSnapshotId.ifBlank { "<missing>" },
+                "treeComplete" to obs.sourceTreeComplete,
+                "capture" to obs.captureMethod.name
+            )
+            return null
+        }
+
         val event = DetectorEvent.OfferDetected(
             platform = obs.platform,
             rawText = obs.rawText,
@@ -385,16 +461,9 @@ class HubEngine private constructor(context: Context) {
             )
             return null
         }
-        if (deduplicator.isDuplicateOffer(validated)) {
-            HubTrace.mark(
-                "HUB_DEDUP_SUPPRESS",
-                validated.id,
-                "platform" to validated.platform.name,
-                "fare" to validated.grossFare,
-                "external" to (obs.externalOfferId ?: "null")
-            )
-            return null
-        }
+        // La identidad de instancia ya fue resuelta por CentralOfferEvaluator.
+        // No volver a bloquear por firma funcional: una señal idéntica reaparecida
+        // tras dos ausencias completas debe poder admitirse como nueva instancia.
 
         val shownOffer = validated.copy(
             state = TripStateManager.transition(validated.state, OfferState.DETECTADA)
