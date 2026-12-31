@@ -227,6 +227,19 @@ class FloatingHubService : Service() {
 }
 
 /**
+ * Política pura de capacidad: solo cuentan ofertas reales y se expulsa la real
+ * más antigua. Las vistas previas nunca ocupan ni provocan expulsión del cupo.
+ */
+internal object HubOfferQueuePolicy {
+    fun evictionIndex(isTestPreview: List<Boolean>, maxRealOffers: Int): Int {
+        require(maxRealOffers > 0)
+        val realCount = isTestPreview.count { !it }
+        if (realCount < maxRealOffers) return -1
+        return isTestPreview.indexOfFirst { !it }
+    }
+}
+
+/**
  * Controlador único de la ventana flotante del HUB.
  *
  * - Administra múltiples viajes activos y múltiples ofertas pendientes en cola sin
@@ -562,19 +575,20 @@ object UnifiedFloatingHubController {
             )
             return
         } else {
-            if (!testPreview && pendingOffersQueue.count { !it.isTestPreview } >= MAX_PENDING_REAL_OFFERS) {
-                val evictIndex = pendingOffersQueue.indexOfFirst { !it.isTestPreview }
-                if (evictIndex >= 0) {
-                    val evicted = pendingOffersQueue.removeAt(evictIndex)
-                    appContext?.let { ctx ->
-                        HubEngine.getInstance(ctx).expireOfferFromHub(evicted.trip)
-                    }
-                    if (selectedOfferIdx > evictIndex) selectedOfferIdx--
-                    else if (selectedOfferIdx == evictIndex) {
-                        selectedOfferIdx = selectedOfferIdx.coerceAtMost((pendingOffersQueue.size - 1).coerceAtLeast(0))
-                    }
-                    Log.w(TAG, "HUB_QUEUE_CAP_EVICT offer=${evicted.trip.hubOfferId.ifBlank { evicted.trip.offerId }}")
+            val evictIndex = if (testPreview) -1 else HubOfferQueuePolicy.evictionIndex(
+                pendingOffersQueue.map { it.isTestPreview },
+                MAX_PENDING_REAL_OFFERS
+            )
+            if (evictIndex >= 0) {
+                val evicted = pendingOffersQueue.removeAt(evictIndex)
+                appContext?.let { ctx ->
+                    HubEngine.getInstance(ctx).expireOfferFromHub(evicted.trip)
                 }
+                if (selectedOfferIdx > evictIndex) selectedOfferIdx--
+                else if (selectedOfferIdx == evictIndex) {
+                    selectedOfferIdx = selectedOfferIdx.coerceAtMost((pendingOffersQueue.size - 1).coerceAtLeast(0))
+                }
+                Log.w(TAG, "HUB_QUEUE_CAP_EVICT offer=${evicted.trip.hubOfferId.ifBlank { evicted.trip.offerId }}")
             }
             val wasEmpty = pendingOffersQueue.isEmpty()
             pendingOffersQueue.add(QueuedOffer(trip, ttl, testPreview))
