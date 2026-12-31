@@ -628,7 +628,6 @@ object UnifiedFloatingHubController {
 
     private fun isOfferSuppressed(trip: TripRecord): Boolean {
         val now = System.currentTimeMillis()
-        purgeSuppressed(now)
         val ids = listOf(trip.offerId, trip.hubOfferId).filter { it.isNotBlank() }
         if (ids.any { suppressedOfferIds.containsKey(it) }) {
             ids.forEach { if (suppressedOfferIds.containsKey(it)) suppressedOfferIds[it] = now }
@@ -637,28 +636,20 @@ object UnifiedFloatingHubController {
         return false
     }
 
-    private fun buildSnapshot(trip: TripRecord): SuppressedSnapshot {
-        val now = System.currentTimeMillis()
-        return SuppressedSnapshot(
-            platform = trip.platform.trim().uppercase(java.util.Locale.ROOT),
-            grossFare = trip.grossFare,
-            distanceKm = trip.distanceKm,
-            durationMinutes = trip.durationMinutes,
-            normOrigin = OfferTextNormalizer.normalizeAddress(trip.origin),
-            normDestination = OfferTextNormalizer.normalizeAddress(trip.destination),
-            suppressedAt = now,
-            lastSeenAt = now
-        )
-    }
-
     private fun markSuppressed(trip: TripRecord) {
         val now = System.currentTimeMillis()
-        purgeSuppressed(now)
         listOf(trip.offerId, trip.hubOfferId)
             .filter { it.isNotBlank() }
             .forEach { suppressedOfferIds[it] = now }
         if (trip.id > 0L) {
             suppressedOfferIds["row:${trip.id}"] = now
+        }
+        while (suppressedOfferIds.size > 512) {
+            val iterator = suppressedOfferIds.entries.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            } else break
         }
     }
 
