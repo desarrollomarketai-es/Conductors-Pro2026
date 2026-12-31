@@ -1529,7 +1529,7 @@ class HubEngine private constructor(context: Context) {
     private fun removeMatchingPendingOffer(targetOffer: HubOffer) {
         synchronized(pendingLock) {
             val nextOffers = _pendingOffers.value.filterNot {
-                it.id == targetOffer.id || deduplicator.areEquivalentOffers(it, targetOffer)
+                it.id == targetOffer.id
             }
             val remainingIds = nextOffers.map { it.id }.toSet()
             val nextRecords = _pendingOfferRecords.value.filter {
