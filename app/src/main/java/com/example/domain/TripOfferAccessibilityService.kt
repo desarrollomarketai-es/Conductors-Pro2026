@@ -1146,7 +1146,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                 val className = node.className?.toString().orEmpty()
                                 val structuralPath = path.takeLast(8).joinToString(".")
                                 val structuralAnchor = if (viewId.isNotBlank()) {
-                                    "view=$viewId|class=$className"
+                                    "view=$viewId|class=$className|path=$structuralPath"
                                 } else {
                                     "class=$className|path=$structuralPath"
                                 }
