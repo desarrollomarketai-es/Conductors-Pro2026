@@ -244,6 +244,23 @@ class HubEngine private constructor(context: Context) {
             "snapshot" to obs.snapshotId,
             "treeComplete" to obs.treeComplete
         )
+        if (decision == CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE) {
+            // La liberación durable es condicional por timestamp: una nueva
+            // admisión posterior no puede ser desactivada por esta escritura tardía.
+            scope.launch {
+                runCatching {
+                    dbWriteMutex.withLock {
+                        db.releaseSourceSignal(obs.platform, obs.sourceSignalId, obs.timestamp)
+                    }
+                }.onFailure { error ->
+                    HubTrace.mark(
+                        "SOURCE_SIGNAL_RELEASE_PERSIST_ERROR",
+                        obs.sourceSignalId,
+                        "error" to (error.message ?: error.javaClass.simpleName)
+                    )
+                }
+            }
+        }
         return decision
     }
 
@@ -547,6 +564,9 @@ class HubEngine private constructor(context: Context) {
             val persistStartedAt = System.nanoTime()
             val persisted = dbWriteMutex.withLock {
                 try {
+                    // Primero queda durable la identidad fuente. Si esta escritura
+                    // falla, la oferta no se presenta ni se persiste como admitida.
+                    db.persistSourceSignal(shownOffer.platform, sourceSignalId, shownOffer.id)
                     db.persistDetectedOffer(shownOffer, calculated)
                 } catch (_: Exception) {
                     null
@@ -1282,6 +1302,14 @@ class HubEngine private constructor(context: Context) {
 
     private suspend fun restorePendingOffersFromRoom() {
         val now = System.currentTimeMillis()
+        val activeSourceSignals = db.getActiveSourceSignals()
+        activeSourceSignals.forEach { signal ->
+            val platform = HubPlatform.fromString(signal.platform) ?: return@forEach
+            centralOfferEvaluator.restoreActive(platform, signal.sourceSignalId)
+            if (signal.offerId.isNotBlank()) {
+                sourceSignalByOfferId[signal.offerId] = signal.sourceSignalId
+            }
+        }
         val rows = db.getAllTripsSnapshot()
         val recentRows = rows.filter { now - it.timestamp in 0..currentOfferTtlMs }
         // Las pendientes vigentes se restauran en la cola Y se siembran en el
