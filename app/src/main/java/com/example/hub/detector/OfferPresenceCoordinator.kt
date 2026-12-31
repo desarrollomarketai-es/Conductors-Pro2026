@@ -94,7 +94,11 @@ class OfferPresenceCoordinator(
 
         if (current.signature == signature) {
             current.absentObservations = 0
-            // Preserve the first source identity. Accessibility/OCR capture IDs may\n            // change on every poll and must not replace the offer instance reference.\n            if (current.sourceRef.isNullOrBlank() && !sourceRef.isNullOrBlank()) {\n                current.sourceRef = sourceRef\n            }
+            // Preserve the first source identity. Accessibility/OCR capture IDs may
+            // change on every poll and must not replace the offer instance reference.
+            if (current.sourceRef.isNullOrBlank() && !sourceRef.isNullOrBlank()) {
+                current.sourceRef = sourceRef
+            }
             return PresenceAdmission.SUPPRESSED_SAME_VISIBLE_INSTANCE
         }
 
