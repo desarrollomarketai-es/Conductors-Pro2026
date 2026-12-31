@@ -79,6 +79,10 @@ class CentralOfferEvaluator(
                     CentralOfferDecision.IGNORE_UNKNOWN
                 } else if (current == null) {
                     CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE
+                } else if (current.lastSnapshotId == observation.snapshotId) {
+                    // Reprocesar el mismo snapshot/evento no constituye una
+                    // segunda observación independiente de ausencia.
+                    CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
                 } else {
                     current.lastSnapshotId = observation.snapshotId
                     current.absentSnapshots++
