@@ -1064,6 +1064,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 val complete = visit(root, 0, mutableListOf())
                 val fullText = lines.joinToString("\n").trim()
                 val authenticOffer = fullText.length >= 8 &&
+                    !AppFilterGuard.isEarningsOrWalletScreen(fullText) &&
                     AppFilterGuard.hasAuthenticDriverOfferBrand(fullText, observedPkg)
                 val explicitNonOffer = hasExplicitNonOfferScreenEvidence(fullText)
                 val visibility = SourceOfferVisibilityClassifier.classify(
