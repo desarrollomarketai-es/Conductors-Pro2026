@@ -29,7 +29,23 @@ sealed class AgentObservation {
         val pickupMins: Double = 0.0,
         val tripDistKm: Double = 0.0,
         val tripMins: Double = 0.0,
-        val rawText: String = ""
+        val rawText: String = "",
+        /** Identidad estructural estable de la tarjeta fuente; nunca derivada del texto comercial. */
+        val sourceSignalId: String? = null,
+        /** ID único de esta lectura completa del árbol fuente. */
+        val sourceSnapshotId: String? = null,
+        /** Solo true si el adaptador verificó el recorrido estructural completo. */
+        val sourceTreeComplete: Boolean = false
+    ) : AgentObservation()
+
+    /** Observación de presencia de la fuente; cerrar el HUB nunca genera ABSENT. */
+    data class SourcePresenceObserved(
+        override val platform: HubPlatform,
+        override val timestamp: Long = System.currentTimeMillis(),
+        val sourceSignalId: String,
+        val snapshotId: String,
+        val state: SourceSignalState,
+        val treeComplete: Boolean
     ) : AgentObservation()
 
     data class AcceptanceConfirmed(
