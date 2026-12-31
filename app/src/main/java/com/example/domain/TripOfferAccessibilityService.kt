@@ -102,7 +102,6 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     // de viewId+class sin path no prueba presencia exacta, pero sí
                     // impide declarar ausencia: en ese caso enviamos UNKNOWN.
                     var stableAnchorCandidateFound = false
-                    val stableExpectedAnchor = expectedAnchor.substringBefore("|path=")
                     val screenText = StringBuilder()
 
                     if (currentWindows != null && sourcePackage.isNotBlank() && expectedWindowId.isNotBlank()) {
