@@ -124,4 +124,26 @@ class OfferPresenceCoordinatorTest {
         )
         assertNull(coordinator.snapshot(HubPlatform.UBER))
     }
+
+    @Test
+    fun repeatedCaptureIdsDoNotReplaceStableSourceIdentityUsedForDismissal() {
+        val coordinator = OfferPresenceCoordinator()
+        val original = signature()!!
+
+        assertEquals(
+            PresenceAdmission.ADMITTED_NEW_INSTANCE,
+            coordinator.observeVisible(HubPlatform.UBER, original, "source-A")
+        )
+        repeat(12) { index ->
+            assertEquals(
+                PresenceAdmission.SUPPRESSED_SAME_VISIBLE_INSTANCE,
+                coordinator.observeVisible(HubPlatform.UBER, original, "capture-$index")
+            )
+        }
+
+        assertEquals("source-A", coordinator.snapshot(HubPlatform.UBER)?.sourceRef)
+        assertTrue(coordinator.onHubDismissed(HubPlatform.UBER, "source-A"))
+        assertTrue(coordinator.snapshot(HubPlatform.UBER)?.hubDismissed == true)
+    }
+
 }
