@@ -20,15 +20,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 class HubEndToEndVerificationTest {
-
-    @Before
-    fun resetCaptureThrottle() {
-        CaptureDispatcher.resetDispatchThrottleForTests()
-    }
 
     @Test
     fun testEachAgentDetectsOnlyItsOwnPlatform() {
@@ -70,7 +64,7 @@ class HubEndToEndVerificationTest {
     }
 
     @Test
-    fun testCaptureDispatcherSuppressesSameFrameAcrossDifferentSources() {
+    fun testCaptureDispatcherDoesNotApplyTimeWindowDeduplication() {
         val uberText = "UberX\n$ 4.500\n5 min (1.5 km)\n12 min (4.5 km)\nPalermo\nRetiro\nToca para aceptar"
         val obsA11y = CaptureDispatcher.dispatch(uberText, "com.ubercab.driver", CaptureMethod.ACCESSIBILITY)
             as? AgentObservation.OfferObserved
@@ -78,9 +72,13 @@ class HubEndToEndVerificationTest {
             as? AgentObservation.OfferObserved
 
         assertNotNull(obsA11y)
-        // La misma pantalla repetida desde OCR dentro del intervalo debe frenarse
-        // antes de llegar a la admisión central; el deduplicador de ofertas se prueba aparte.
-        assertNull(obsOcr)
+        assertNotNull(obsOcr)
+        // Sin evidencia estructural, ambas observaciones quedan sin identidad
+        // y HubEngine las rechazará de forma segura; no se decide por hash/tiempo.
+        assertNull(obsA11y?.sourceSignalId)
+        assertNull(obsOcr?.sourceSignalId)
+        assertFalse(obsA11y?.sourceTreeComplete ?: true)
+        assertFalse(obsOcr?.sourceTreeComplete ?: true)
     }
 
     @Test
