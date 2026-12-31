@@ -730,30 +730,32 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 "treeComplete" to extraction.treeComplete,
                 "snapshot" to extraction.snapshotId
             )
-            return
         }
 
         val sourceSignalId = extraction.sourceSignalId
-        if (sourceSignalId.isNullOrBlank() || !extraction.treeComplete) {
-            HubTrace.mark(
-                "CENTRAL_SOURCE_IDENTITY_UNAVAILABLE",
-                null,
-                "platform" to sourcePlatform.name,
-                "snapshot" to extraction.snapshotId,
-                "treeComplete" to extraction.treeComplete
-            )
-            return
-        }
-        val activeSignals = activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
-            ConcurrentHashMap.newKeySet<String>()
-        }
-        activeSignals.add(sourceSignalId)
-        while (activeSignals.size > 64) {
-            val iterator = activeSignals.iterator()
-            if (iterator.hasNext()) activeSignals.remove(iterator.next()) else break
+        if (extraction.visibility == SourceOfferVisibility.VISIBLE) {
+            if (sourceSignalId.isNullOrBlank() || !extraction.treeComplete) {
+                HubTrace.mark(
+                    "CENTRAL_SOURCE_IDENTITY_UNAVAILABLE",
+                    null,
+                    "platform" to sourcePlatform.name,
+                    "snapshot" to extraction.snapshotId,
+                    "treeComplete" to extraction.treeComplete
+                )
+                return
+            }
+            val activeSignals = activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
+                ConcurrentHashMap.newKeySet<String>()
+            }
+            activeSignals.add(sourceSignalId)
+            while (activeSignals.size > 64) {
+                val iterator = activeSignals.iterator()
+                if (iterator.hasNext()) activeSignals.remove(iterator.next()) else break
+            }
         }
 
-        if (extractedText.length < 8) {
+        // Árbol parcial: no se usa para admisión ni para señales de ciclo de viaje.
+        if (!extraction.treeComplete || extractedText.length < 8) {
             return
         }
 
@@ -892,6 +894,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 }
             }
         }
+
+        // Las pantallas completas sin oferta ya alimentaron la liberación/UNKNOWN
+        // y todavía pudieron confirmar aceptación o avance del viaje. No se despachan.
+        if (extraction.visibility != SourceOfferVisibility.VISIBLE) return
 
         // 5. STRICT AUTHENTIC OFFER FILTER: Must contain an authentic incoming offer alert
         if (!AppFilterGuard.hasAuthenticDriverOfferBrand(extractedText, effectivePkg)) {
