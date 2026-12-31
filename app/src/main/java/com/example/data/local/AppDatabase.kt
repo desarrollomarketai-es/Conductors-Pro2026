@@ -473,7 +473,7 @@ interface SourceSignalDao {
     @Query("SELECT * FROM source_signal_presence WHERE active = 1")
     suspend fun getActiveSignals(): List<SourceSignalEntity>
 
-    @Query("UPDATE source_signal_presence SET active = 0, updatedAt = :updatedAt WHERE platform = :platform AND sourceSignalId = :sourceSignalId AND active = 1")
+    @Query("UPDATE source_signal_presence SET active = 0, updatedAt = :updatedAt WHERE platform = :platform AND sourceSignalId = :sourceSignalId AND active = 1 AND updatedAt <= :updatedAt")
     suspend fun markInactive(platform: String, sourceSignalId: String, updatedAt: Long): Int
 
     @Query("SELECT * FROM source_signal_presence WHERE platform = :platform AND sourceSignalId = :sourceSignalId LIMIT 1")
