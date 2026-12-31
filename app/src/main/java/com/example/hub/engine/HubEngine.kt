@@ -533,6 +533,25 @@ class HubEngine private constructor(context: Context) {
         )
 
         scope.launch {
+            val sourcePersisted = dbWriteMutex.withLock {
+                runCatching {
+                    db.persistSourceSignal(
+                        shownOffer.platform,
+                        sourceSignalId,
+                        shownOffer.id,
+                        shownOffer.detectedAt
+                    )
+                }.isSuccess
+            }
+            if (!sourcePersisted) {
+                removePendingOffer(shownOffer.id)
+                HubTrace.mark(
+                    "HUB_ADMISSION_ABORTED",
+                    shownOffer.id,
+                    "reason" to "source_signal_persistence_failed"
+                )
+                return@launch
+            }
             val config = com.example.data.local.PreferencesManager.getInstance(appContext).getConfig()
             val realFix = com.example.domain.geo.GeoLocationHelper.getRealDriverLocation(appContext)
             val calculated = com.example.domain.ProfitCalculator.calculate(
@@ -564,9 +583,6 @@ class HubEngine private constructor(context: Context) {
             val persistStartedAt = System.nanoTime()
             val persisted = dbWriteMutex.withLock {
                 try {
-                    // Primero queda durable la identidad fuente. Si esta escritura
-                    // falla, la oferta no se presenta ni se persiste como admitida.
-                    db.persistSourceSignal(shownOffer.platform, sourceSignalId, shownOffer.id)
                     db.persistDetectedOffer(shownOffer, calculated)
                 } catch (_: Exception) {
                     null
