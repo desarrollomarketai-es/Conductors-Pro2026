@@ -1583,6 +1583,7 @@ class HubEngine private constructor(context: Context) {
                     it.hubOfferId in remainingIds || it.offerId in remainingIds
                 }
                 _currentOffer.value = nextOffers.lastOrNull()
+                terminalOrAcceptedRefs.forEach { sourceSignalByOfferId.remove(it) }
             }
         }
     }
