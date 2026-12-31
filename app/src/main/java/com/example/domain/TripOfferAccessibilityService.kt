@@ -97,6 +97,12 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     var sourceWindowRecovered = false
                     var treeComplete = true
                     var signalNodeFound = false
+                    // Si el árbol reordena nodos, el path puede cambiar aunque
+                    // siga existiendo el mismo componente fuente. Una coincidencia
+                    // de viewId+class sin path no prueba presencia exacta, pero sí
+                    // impide declarar ausencia: en ese caso enviamos UNKNOWN.
+                    var stableAnchorCandidateFound = false
+                    val stableExpectedAnchor = expectedAnchor.substringBefore("|path=")
                     val screenText = StringBuilder()
 
                     if (currentWindows != null && sourcePackage.isNotBlank() && expectedWindowId.isNotBlank()) {
@@ -133,6 +139,11 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                                 "class=" + className + "|path=" + structuralPath
                                             }
                                             if (anchor == expectedAnchor) signalNodeFound = true
+                                            if (stableExpectedAnchor.isNotBlank() &&
+                                                anchor.substringBefore("|path=") == stableExpectedAnchor
+                                            ) {
+                                                stableAnchorCandidateFound = true
+                                            }
                                         }
 
                                         for (index in 0 until node.childCount) {
@@ -159,9 +170,14 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     // Se libera por ausencia del nodo/slot estructural exacto en
                     // la misma ventana y con traversal completo; otra oferta en
                     // otra tarjeta no mantiene viva la instancia anterior.
-                    val state = if (sourceWindowRecovered && treeComplete && !signalNodeFound) {
+                    val state = if (
+                        sourceWindowRecovered && treeComplete &&
+                        !signalNodeFound && !stableAnchorCandidateFound
+                    ) {
                         SourceSignalState.ABSENT
                     } else {
+                        // Coincidencia estructural parcial o path cambiado:
+                        // nunca liberar hasta que la ausencia sea inequívoca.
                         SourceSignalState.UNKNOWN
                     }
                     val snapshotId = "presence-" + android.os.SystemClock.uptimeMillis() + "-" + sourceSnapshotCounter.incrementAndGet()
