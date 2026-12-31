@@ -803,7 +803,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
             if (extraction.visibility == SourceOfferVisibility.UNKNOWN) {
                 activeSourceSignalsByPlatform.forEach { (platform, signalIds) ->
                     signalIds.toList().forEach { signalId ->
-                        hubEngine.processObservation(
+                        val decision = hubEngine.observeSourcePresence(
                             com.example.hub.detector.AgentObservation.SourcePresenceObserved(
                                 platform = platform,
                                 sourceSignalId = signalId,
@@ -812,6 +812,12 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                 treeComplete = false
                             )
                         )
+                        if (decision == com.example.hub.detector.CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE) {
+                            activeSourceSignalsByPlatform[platform]?.remove(signalId)
+                            if (activeSourceSignalsByPlatform[platform]?.isEmpty() == true) {
+                                activeSourceSignalsByPlatform.remove(platform)
+                            }
+                        }
                     }
                 }
             }
@@ -826,7 +832,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 extraction.visibility == SourceOfferVisibility.ABSENT && extraction.treeComplete
             ) SourceSignalState.ABSENT else SourceSignalState.UNKNOWN
             activeSignalIds.forEach { activeSignalId ->
-                hubEngine.processObservation(
+                val decision = hubEngine.observeSourcePresence(
                     com.example.hub.detector.AgentObservation.SourcePresenceObserved(
                         platform = sourcePlatform,
                         sourceSignalId = activeSignalId,
@@ -835,6 +841,12 @@ class TripOfferAccessibilityService : AccessibilityService() {
                         treeComplete = extraction.treeComplete
                     )
                 )
+                if (decision == com.example.hub.detector.CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE) {
+                    activeSourceSignalsByPlatform[sourcePlatform]?.remove(activeSignalId)
+                    if (activeSourceSignalsByPlatform[sourcePlatform]?.isEmpty() == true) {
+                        activeSourceSignalsByPlatform.remove(sourcePlatform)
+                    }
+                }
             }
             HubTrace.mark(
                 "CENTRAL_SOURCE_SNAPSHOT",
