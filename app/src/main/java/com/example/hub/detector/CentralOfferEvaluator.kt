@@ -122,6 +122,21 @@ class CentralOfferEvaluator(
         }
     }
 
+    /**
+     * Restaura una señal que Room conserva activa tras reiniciar el proceso.
+     * No restaura snapshots ni ausencias: vuelve a exigir dos observaciones
+     * completas nuevas antes de poder liberarla.
+     */
+    @Synchronized
+    fun restoreActive(platform: HubPlatform, sourceSignalId: String): Boolean {
+        val id = sourceSignalId.trim()
+        if (id.isEmpty()) return false
+        val signals = active.getOrPut(platform) { linkedMapOf() }
+        if (id in signals) return false
+        signals[id] = ActiveSignal(signature = null)
+        return true
+    }
+
     @Synchronized
     fun activeSignals(platform: HubPlatform): List<CentralOfferPresence> =
         active[platform]?.map { (id, signal) ->
