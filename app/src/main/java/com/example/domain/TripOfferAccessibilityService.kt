@@ -13,6 +13,9 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.example.hub.detector.OfferPresenceObservation
+import com.example.hub.detector.SourceSignalState
+import com.example.hub.detector.SourceOfferVisibility
+import com.example.hub.detector.SourceWindowEvidence
 import com.example.hub.detector.OfferRejectionDetector
 import com.example.hub.detector.RejectionClick
 import com.example.hub.detector.RejectionDecision
@@ -22,6 +25,8 @@ import com.example.hub.diagnostics.HubTrace
 import com.example.hub.diagnostics.Stage0Diagnostics
 import com.example.hub.model.HubPlatform
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import java.util.regex.Pattern
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +36,19 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class TripOfferAccessibilityService : AccessibilityService() {
+
+    private data class AccessibilityExtraction(
+        val text: String,
+        val packageName: String,
+        val sourceSignalId: String?,
+        val snapshotId: String,
+        val treeComplete: Boolean,
+        val visibility: SourceOfferVisibility
+    )
+
+    private val sourceSnapshotCounter = AtomicLong(0L)
+    private val activeSourceSignalByPlatform = ConcurrentHashMap<HubPlatform, String>()
+
 
     private var serviceJob = SupervisorJob()
     private var serviceScope = CoroutineScope(serviceJob + Dispatchers.Default)
@@ -652,7 +670,9 @@ class TripOfferAccessibilityService : AccessibilityService() {
         val activeTrips = hubEngine.activeTrips.value
         // 4. Extract text strictly from supported driver windows and nodes
         val extractionStartedAt = System.nanoTime()
-        val (extractedText, detectedPkg) = extractTargetedOfferText(event, myPackageName, eventPackage)
+        val extraction = extractTargetedOfferText(event, myPackageName, eventPackage)
+        val extractedText = extraction.text
+        val detectedPkg = extraction.packageName
         val extractionMs = (System.nanoTime() - extractionStartedAt) / 1_000_000L
 
         val effectivePkg = if (isDriverPackage(eventPackage)) {
@@ -665,6 +685,48 @@ class TripOfferAccessibilityService : AccessibilityService() {
         if (!com.example.hub.detector.CaptureDispatcher.isSupportedDriverPackage(effectivePkg)) {
             return
         }
+
+        val sourcePlatform = com.example.hub.detector.CaptureDispatcher.platformForPackage(effectivePkg)
+            ?: return
+        if (extraction.visibility != SourceOfferVisibility.VISIBLE) {
+            val activeSignalId = activeSourceSignalByPlatform[sourcePlatform]
+            if (activeSignalId != null) {
+                val sourceState = if (
+                    extraction.visibility == SourceOfferVisibility.ABSENT && extraction.treeComplete
+                ) SourceSignalState.ABSENT else SourceSignalState.UNKNOWN
+                hubEngine.processObservation(
+                    com.example.hub.detector.AgentObservation.SourcePresenceObserved(
+                        platform = sourcePlatform,
+                        sourceSignalId = activeSignalId,
+                        snapshotId = extraction.snapshotId,
+                        state = sourceState,
+                        treeComplete = extraction.treeComplete
+                    )
+                )
+            }
+            HubTrace.mark(
+                "CENTRAL_SOURCE_SNAPSHOT",
+                activeSourceSignalByPlatform[sourcePlatform],
+                "platform" to sourcePlatform.name,
+                "visibility" to extraction.visibility.name,
+                "treeComplete" to extraction.treeComplete,
+                "snapshot" to extraction.snapshotId
+            )
+            return
+        }
+
+        val sourceSignalId = extraction.sourceSignalId
+        if (sourceSignalId.isNullOrBlank() || !extraction.treeComplete) {
+            HubTrace.mark(
+                "CENTRAL_SOURCE_IDENTITY_UNAVAILABLE",
+                null,
+                "platform" to sourcePlatform.name,
+                "snapshot" to extraction.snapshotId,
+                "treeComplete" to extraction.treeComplete
+            )
+            return
+        }
+        activeSourceSignalByPlatform[sourcePlatform] = sourceSignalId
 
         if (extractedText.length < 8) {
             return
@@ -838,7 +900,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 val obs = com.example.hub.detector.CaptureDispatcher.dispatch(
                     rawText = extractedText,
                     sourcePackage = effectivePkg,
-                    captureMethod = com.example.hub.model.CaptureMethod.ACCESSIBILITY
+                    captureMethod = com.example.hub.model.CaptureMethod.ACCESSIBILITY,
+                    sourceSignalId = sourceSignalId,
+                    sourceSnapshotId = extraction.snapshotId,
+                    sourceTreeComplete = extraction.treeComplete
                 )
                 if (obs != null) {
                     val shown = com.example.hub.engine.HubEngine.getInstance(applicationContext)
@@ -879,109 +944,136 @@ class TripOfferAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Captura una sola ventana de la app conductora y conserva procedencia,
+     * identidad estructural y calidad del recorrido. No combina ventanas ni
+     * convierte una lectura parcial en ausencia.
+     */
     private fun extractTargetedOfferText(
         event: AccessibilityEvent,
         myPackageName: String,
         fallbackPkg: String
-    ): Pair<String, String> {
-        return try {
-            val extractedLines = LinkedHashSet<String>()
-            val seenNormalized = HashSet<String>()
-            val visitedWindowIds = HashSet<Int>()
-            val targetPkg = if (isDriverPackage(fallbackPkg)) fallbackPkg else ""
+    ): AccessibilityExtraction {
+        val snapshotId = "a11y-${android.os.SystemClock.uptimeMillis()}-${sourceSnapshotCounter.incrementAndGet()}"
+        val targetPkg = fallbackPkg.lowercase(Locale.ROOT).takeIf { isDriverPackage(it) }.orEmpty()
+        val currentWindows = try { windows } catch (_: Throwable) { null }
+            ?: return AccessibilityExtraction("", targetPkg, null, snapshotId, false, SourceOfferVisibility.UNKNOWN)
 
-            // 1. Traverse interactive windows, strictly restricting to targetPkg if known
-            val currentWindows = try { windows } catch (e: Throwable) { null }
-            if (!currentWindows.isNullOrEmpty()) {
-                for (window in currentWindows) {
-                    val rootNode = try { window.root } catch (e: Throwable) { null } ?: continue
-                    try {
-                        val nodePkg = rootNode.packageName?.toString()?.lowercase(Locale.ROOT) ?: ""
-                        val matchesTarget = if (targetPkg.isNotBlank()) nodePkg == targetPkg else isDriverPackage(nodePkg)
-                        val winId = try { rootNode.windowId } catch (_: Throwable) { -1 }
-                        if (matchesTarget && nodePkg != myPackageName && (winId < 0 || visitedWindowIds.add(winId))) {
-                            collectNodeTexts(rootNode, extractedLines, seenNormalized, 0, myPackageName)
-                        }
-                    } finally {
-                        try { rootNode.recycle() } catch (_: Throwable) {}
-                    }
+        var unknownCandidate: AccessibilityExtraction? = null
+        var absentCandidate: AccessibilityExtraction? = null
+
+        for (window in currentWindows) {
+            val root = try { window.root } catch (_: Throwable) { null } ?: continue
+            try {
+                val observedPkg = try {
+                    root.packageName?.toString()?.lowercase(Locale.ROOT).orEmpty()
+                } catch (_: Throwable) {
+                    ""
                 }
-            }
+                if (observedPkg == myPackageName ||
+                    !isDriverPackage(observedPkg) ||
+                    (targetPkg.isNotBlank() && observedPkg != targetPkg)
+                ) continue
 
-            // 2. Also traverse rootInActiveWindow ONLY if its window wasn't already visited
-            val activeRoot = try { rootInActiveWindow } catch (e: Throwable) { null }
-            if (activeRoot != null) {
-                try {
-                    val nodePkg = activeRoot.packageName?.toString()?.lowercase(Locale.ROOT) ?: ""
-                    val matchesTarget = if (targetPkg.isNotBlank()) nodePkg == targetPkg else isDriverPackage(nodePkg)
-                    val winId = try { activeRoot.windowId } catch (_: Throwable) { -1 }
-                    val notYetVisited = winId < 0 || visitedWindowIds.add(winId)
-                    if (matchesTarget && nodePkg != myPackageName && (notYetVisited || extractedLines.isEmpty())) {
-                        collectNodeTexts(activeRoot, extractedLines, seenNormalized, 0, myPackageName)
-                    }
-                } finally {
-                    try { activeRoot.recycle() } catch (_: Throwable) {}
-                }
-            }
+                val lines = LinkedHashSet<String>()
+                val normalized = HashSet<String>()
+                var anchor = ""
 
-            // 3. Fallback to event.source ONLY if previous passes collected nothing or came from a new window
-            val eventSource = try { event.source } catch (e: Throwable) { null }
-            if (eventSource != null) {
-                try {
-                    val nodePkg = eventSource.packageName?.toString()?.lowercase(Locale.ROOT) ?: ""
-                    val matchesTarget = if (targetPkg.isNotBlank()) nodePkg == targetPkg else isDriverPackage(nodePkg)
-                    val srcWinId = try { eventSource.windowId } catch (_: Throwable) { -1 }
-                    val isNewWindow = srcWinId >= 0 && !visitedWindowIds.contains(srcWinId)
-                    if (matchesTarget && nodePkg != myPackageName && (extractedLines.isEmpty() || isNewWindow)) {
-                        var topRoot: AccessibilityNodeInfo = eventSource
-                        var parent: AccessibilityNodeInfo? = try { topRoot.parent } catch (e: Throwable) { null }
-                        var step = 0
-                        while (parent != null && step < 15) {
-                            val nextRoot = parent
-                            if (topRoot !== eventSource) {
-                                try { topRoot.recycle() } catch (_: Throwable) {}
-                            }
-                            topRoot = nextRoot
-                            parent = try { topRoot.parent } catch (e: Throwable) { null }
-                            step++
-                        }
+                fun visit(node: AccessibilityNodeInfo?, depth: Int, path: MutableList<Int>): Boolean {
+                    if (node == null || depth > 40) return false
+                    return try {
+                        val nodePkg = node.packageName?.toString()?.lowercase(Locale.ROOT).orEmpty()
+                        if (nodePkg.isNotBlank() && nodePkg != observedPkg) return false
 
-                        try {
-                            val topWinId = try { topRoot.windowId } catch (_: Throwable) { -1 }
-                            if (topWinId >= 0) visitedWindowIds.add(topWinId)
-                            collectNodeTexts(topRoot, extractedLines, seenNormalized, 0, myPackageName)
-                        } finally {
-                            if (topRoot !== eventSource) {
-                                try { topRoot.recycle() } catch (_: Throwable) {}
+                        val ownText = node.text?.toString()?.trim().orEmpty()
+                        val ownDescription = node.contentDescription?.toString()?.trim().orEmpty()
+                        val candidateText = sequenceOf(ownText, ownDescription)
+                            .firstOrNull { it.length > 1 && !isOurAppText(it) && isRelevantOfferText(it) }
+                            .orEmpty()
+
+                        if (candidateText.isNotBlank()) {
+                            addUniqueNormalizedLine(lines, normalized, candidateText)
+                            if (anchor.isBlank()) {
+                                val bounds = android.graphics.Rect()
+                                node.getBoundsInScreen(bounds)
+                                val viewId = try { node.viewIdResourceName.orEmpty() } catch (_: Throwable) { "" }
+                                val className = node.className?.toString().orEmpty()
+                                val structuralPath = path.takeLast(8).joinToString(".")
+                                anchor = "view=$viewId|class=$className|bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}|path=$structuralPath"
                             }
                         }
-                    }
-                } finally {
-                    try { eventSource.recycle() } catch (_: Throwable) {}
-                }
-            }
 
-            // 4. Inspect event text & contentDescription ONLY if tree traversal yielded nothing
-            if (extractedLines.isEmpty() && isDriverPackage(fallbackPkg)) {
-                event.text?.forEach { t ->
-                    val str = t?.toString()?.trim() ?: ""
-                    if (str.length > 1 && !isOurAppText(str) && isRelevantOfferText(str)) {
-                        addUniqueNormalizedLine(extractedLines, seenNormalized, str)
+                        val childCount = node.childCount
+                        for (index in 0 until childCount) {
+                            val child = try { node.getChild(index) } catch (_: Throwable) { null }
+                                ?: return false
+                            path.add(index)
+                            val childComplete = try {
+                                visit(child, depth + 1, path)
+                            } finally {
+                                path.removeAt(path.lastIndex)
+                                try { child.recycle() } catch (_: Throwable) {}
+                            }
+                            if (!childComplete) return false
+                        }
+                        true
+                    } catch (_: Throwable) {
+                        false
                     }
                 }
-                event.contentDescription?.let {
-                    val str = it.toString().trim()
-                    if (str.length > 1 && !isOurAppText(str) && isRelevantOfferText(str)) {
-                        addUniqueNormalizedLine(extractedLines, seenNormalized, str)
-                    }
-                }
-            }
 
-            val finalPkg = if (targetPkg.isNotBlank()) targetPkg else fallbackPkg
-            Pair(extractedLines.joinToString("\n").trim(), finalPkg)
-        } catch (e: Throwable) {
-            Pair("", fallbackPkg)
+                val complete = visit(root, 0, mutableListOf())
+                val fullText = lines.joinToString("\n").trim()
+                val authenticOffer = fullText.length >= 8 &&
+                    AppFilterGuard.hasAuthenticDriverOfferBrand(fullText, observedPkg)
+                val explicitNonOffer = hasExplicitNonOfferScreenEvidence(fullText)
+                val visibility = SourceOfferVisibilityClassifier.classify(
+                    SourceWindowEvidence(
+                        expectedPackage = observedPkg,
+                        observedPackage = observedPkg,
+                        sourceWindowRecovered = true,
+                        treeComplete = complete,
+                        authenticOfferDetected = authenticOffer,
+                        explicitNonOfferScreenDetected = explicitNonOffer,
+                        readFailed = !complete
+                    )
+                )
+                val sourceSignalId = if (authenticOffer && anchor.isNotBlank()) {
+                    "pkg=$observedPkg|window=${window.id}|$anchor"
+                } else null
+                val extraction = AccessibilityExtraction(
+                    text = fullText,
+                    packageName = observedPkg,
+                    sourceSignalId = sourceSignalId,
+                    snapshotId = snapshotId,
+                    treeComplete = complete,
+                    visibility = visibility
+                )
+
+                if (visibility == SourceOfferVisibility.VISIBLE) return extraction
+                if (visibility == SourceOfferVisibility.ABSENT) absentCandidate = extraction
+                else if (unknownCandidate == null) unknownCandidate = extraction
+            } finally {
+                try { root.recycle() } catch (_: Throwable) {}
+            }
         }
+        return absentCandidate ?: unknownCandidate
+            ?: AccessibilityExtraction("", targetPkg.ifBlank { fallbackPkg }, null, snapshotId, false, SourceOfferVisibility.UNKNOWN)
+    }
+
+    private fun hasExplicitNonOfferScreenEvidence(text: String): Boolean {
+        if (text.isBlank()) return false
+        if (AppFilterGuard.isEarningsOrWalletScreen(text)) return true
+        val lower = text.lowercase(Locale.ROOT)
+        val explicitMarkers = listOf(
+            "estás en línea", "estas en linea", "estás conectado", "estas conectado",
+            "buscando viajes", "buscando corridas", "buscando solicitudes",
+            "no hay solicitudes", "sin solicitudes disponibles",
+            "esperando solicitudes", "ganancias de hoy", "saldo disponible",
+            "billetera", "viaje en curso", "navegando hacia el pasajero",
+            "en camino al punto de recogida", "esperando al pasajero"
+        )
+        return explicitMarkers.any { lower.contains(it) }
     }
 
     private fun isDriverPackage(pkg: String): Boolean {
