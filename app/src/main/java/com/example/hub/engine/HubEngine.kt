@@ -127,7 +127,7 @@ class HubEngine private constructor(context: Context) {
         return when (obs) {
             is AgentObservation.OfferObserved -> handleOfferObserved(obs)
             is AgentObservation.SourcePresenceObserved -> {
-                evaluateSourcePresence(obs)
+                observeSourcePresence(obs)
                 null
             }
             is AgentObservation.OfferUpdated -> handleOfferUpdated(obs)
@@ -222,7 +222,9 @@ class HubEngine private constructor(context: Context) {
         }
     }
 
-    private fun evaluateSourcePresence(obs: AgentObservation.SourcePresenceObserved) {
+    @Synchronized
+    fun observeSourcePresence(obs: AgentObservation.SourcePresenceObserved): CentralOfferDecision {
+        if (!startupRestoreComplete.isCompleted) return CentralOfferDecision.IGNORE_UNKNOWN
         val decision = centralOfferEvaluator.evaluate(
             CentralOfferObservation(
                 platform = obs.platform,
@@ -242,6 +244,7 @@ class HubEngine private constructor(context: Context) {
             "snapshot" to obs.snapshotId,
             "treeComplete" to obs.treeComplete
         )
+        return decision
     }
 
     private fun handleOfferUpdated(obs: AgentObservation.OfferUpdated): HubOffer? {
