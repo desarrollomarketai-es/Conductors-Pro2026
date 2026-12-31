@@ -859,23 +859,17 @@ class TripOfferAccessibilityService : AccessibilityService() {
         }
 
         val sourceSignalId = extraction.sourceSignalId
-        if (extraction.visibility == SourceOfferVisibility.VISIBLE) {
-            if (sourceSignalId.isNullOrBlank() || !extraction.treeComplete) {
-                HubTrace.mark(
-                    "CENTRAL_SOURCE_IDENTITY_UNAVAILABLE",
-                    null,
-                    "platform" to sourcePlatform.name,
-                    "snapshot" to extraction.snapshotId,
-                    "treeComplete" to extraction.treeComplete
-                )
-                return
-            }
-            val activeSignals = activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
-                ConcurrentHashMap.newKeySet<String>()
-            }
-            activeSignals.add(sourceSignalId)
-            // No limitar ni expulsar identidades activas: solo se retiran cuando
-            // el evaluador confirma dos snapshots ABSENT completos e independientes.
+        if (extraction.visibility == SourceOfferVisibility.VISIBLE &&
+            (sourceSignalId.isNullOrBlank() || !extraction.treeComplete)
+        ) {
+            HubTrace.mark(
+                "CENTRAL_SOURCE_IDENTITY_UNAVAILABLE",
+                null,
+                "platform" to sourcePlatform.name,
+                "snapshot" to extraction.snapshotId,
+                "treeComplete" to extraction.treeComplete
+            )
+            return
         }
 
         // Árbol parcial: no se usa para admisión ni para señales de ciclo de viaje.
@@ -1063,6 +1057,11 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 if (obs != null) {
                     val shown = com.example.hub.engine.HubEngine.getInstance(applicationContext)
                         .processObservation(obs)
+                    if (shown != null && !sourceSignalId.isNullOrBlank()) {
+                        activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
+                            ConcurrentHashMap.newKeySet<String>()
+                        }.add(sourceSignalId)
+                    }
                     HubTrace.mark(
                         "A11Y_DISPATCH_DONE",
                         shown?.id,
