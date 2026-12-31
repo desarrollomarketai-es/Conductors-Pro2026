@@ -102,6 +102,25 @@ class CentralOfferEvaluatorTest {
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", value = null)))
     }
 
+    @Test fun restoredEvaluatorSuppressesRepeatedVisibleSignalsUntilFreshAbsenceCycle() {
+        val beforeRestart = CentralOfferEvaluator()
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            beforeRestart.evaluate(observation(SourceSignalState.VISIBLE, "before-restart")))
+
+        val afterRestart = CentralOfferEvaluator()
+        assertTrue(afterRestart.restoreActive(HubPlatform.UBER, "uber-window-7:offer-slot-A"))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            afterRestart.evaluate(observation(SourceSignalState.VISIBLE, "after-restart-1")))
+        assertEquals(CentralOfferDecision.IGNORE_UNKNOWN,
+            afterRestart.evaluate(observation(SourceSignalState.UNKNOWN, "after-restart-unknown")))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            afterRestart.evaluate(observation(SourceSignalState.ABSENT, "after-restart-absent-1")))
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            afterRestart.evaluate(observation(SourceSignalState.ABSENT, "after-restart-absent-2")))
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            afterRestart.evaluate(observation(SourceSignalState.VISIBLE, "after-restart-new-instance")))
+    }
+
     @Test fun emptyStructuralIdentityOrMismatchedSignatureIsRejected() {
         assertEquals(CentralOfferDecision.INVALID_IDENTITY,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", id = " ", value = signature)))
