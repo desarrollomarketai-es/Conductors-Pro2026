@@ -420,6 +420,17 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
                     AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
             this.serviceInfo = info
+            serviceScope.launch {
+                runCatching {
+                    com.example.hub.engine.HubEngine.getInstance(applicationContext)
+                        .activeSourceSignalIds()
+                }.getOrDefault(emptyMap()).forEach { (platform, signalIds) ->
+                    val active = activeSourceSignalsByPlatform.computeIfAbsent(platform) {
+                        ConcurrentHashMap.newKeySet<String>()
+                    }
+                    active.addAll(signalIds)
+                }
+            }
             Log.i(TAG, "TripOfferAccessibilityService Connected & Configured")
         } catch (e: Exception) {
             Log.e(TAG, "Error configuring service info: ${e.message}")
