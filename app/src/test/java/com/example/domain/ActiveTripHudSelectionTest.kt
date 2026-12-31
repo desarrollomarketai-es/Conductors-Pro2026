@@ -21,4 +21,20 @@ class ActiveTripHudSelectionTest {
         val newlyAccepted = TripRecord(id = 22L, platform = "Uber", state = OfferState.ACTIVO.name)
         assertNull(ActiveTripHudSelection.resolve(listOf(first, second, newlyAccepted), newlyAccepted))
     }
+
+    @Test
+    fun `sin viaje en curso selecciona el recien aceptado si sigue activo`() {
+        val other = TripRecord(id = 30L, platform = "DiDi", state = OfferState.ACTIVO.name)
+        val newlyAccepted = TripRecord(id = 31L, platform = "DiDi", state = OfferState.ACTIVO.name)
+        assertEquals(newlyAccepted.id, ActiveTripHudSelection.resolve(listOf(other, newlyAccepted), newlyAccepted)?.id)
+    }
+
+    @Test
+    fun `sin viaje en curso y sin aceptado selecciona solo si hay un unico activo`() {
+        val only = TripRecord(id = 40L, platform = "Cabify", state = OfferState.ACTIVO.name)
+        assertEquals(only.id, ActiveTripHudSelection.resolve(listOf(only), null)?.id)
+
+        val another = TripRecord(id = 41L, platform = "Cabify", state = OfferState.ACTIVO.name)
+        assertNull(ActiveTripHudSelection.resolve(listOf(only, another), null))
+    }
 }
