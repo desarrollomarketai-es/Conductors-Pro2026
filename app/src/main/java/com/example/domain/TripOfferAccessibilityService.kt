@@ -78,6 +78,86 @@ class TripOfferAccessibilityService : AccessibilityService() {
     private var isOfferWatcherRunning = false
     private val rejectionDetector = OfferRejectionDetector()
 
+    /**
+     * Vigila el ciclo de vida de cada señal activa aunque el HUB se cierre o
+     * el detector de rechazo de Uber se detenga. UNKNOWN jamás libera señales.
+     */
+    private val centralPresenceWatcher = object : Runnable {
+        override fun run() {
+            try {
+                val activeSnapshot = activeSourceSignalsByPlatform.entries
+                    .flatMap { entry -> entry.value.toList().map { entry.key to it } }
+                if (activeSnapshot.isEmpty()) return
+
+                val currentWindows = try { windows } catch (_: Throwable) { null }
+                activeSnapshot.forEach { (platform, signalId) ->
+                    val sourcePackage = signalId.substringAfter("pkg=", "").substringBefore("|")
+                    var recovered = false
+                    var complete = true
+                    val screenText = StringBuilder()
+
+                    if (currentWindows != null && sourcePackage.isNotBlank()) {
+                        for (window in currentWindows) {
+                            val root = try { window.root } catch (_: Throwable) { null } ?: continue
+                            try {
+                                val pkg = root.packageName?.toString()?.lowercase(Locale.ROOT).orEmpty()
+                                if (pkg != sourcePackage) continue
+                                recovered = true
+                                fun walk(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+                                    if (node == null || depth > 40) return false
+                                    return try {
+                                        node.text?.toString()?.takeIf { it.isNotBlank() }?.let { screenText.append(it).append(' ') }
+                                        node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { screenText.append(it).append(' ') }
+                                        for (index in 0 until node.childCount) {
+                                            val child = try { node.getChild(index) } catch (_: Throwable) { null } ?: return false
+                                            val childOk = try { walk(child, depth + 1) } finally {
+                                                try { child.recycle() } catch (_: Throwable) {}
+                                            }
+                                            if (!childOk) return false
+                                        }
+                                        true
+                                    } catch (_: Throwable) { false }
+                                }
+                                if (!walk(root, 0)) complete = false
+                            } finally {
+                                try { root.recycle() } catch (_: Throwable) {}
+                            }
+                        }
+                    } else {
+                        complete = false
+                    }
+
+                    val text = screenText.toString()
+                    val explicitAbsent = recovered && complete &&
+                        hasExplicitNonOfferScreenEvidence(text) &&
+                        !AppFilterGuard.hasAuthenticDriverOfferBrand(text, sourcePackage)
+                    val state = if (explicitAbsent) SourceSignalState.ABSENT else SourceSignalState.UNKNOWN
+                    val snapshotId = "presence-" + android.os.SystemClock.uptimeMillis() + "-" + sourceSnapshotCounter.incrementAndGet()
+                    val decision = com.example.hub.engine.HubEngine.getInstance(applicationContext)
+                        .observeSourcePresence(
+                            com.example.hub.detector.AgentObservation.SourcePresenceObserved(
+                                platform = platform,
+                                sourceSignalId = signalId,
+                                snapshotId = snapshotId,
+                                state = state,
+                                treeComplete = recovered && complete
+                            )
+                        )
+                    if (decision == com.example.hub.detector.CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE) {
+                        activeSourceSignalsByPlatform[platform]?.remove(signalId)
+                        if (activeSourceSignalsByPlatform[platform]?.isEmpty() == true) {
+                            activeSourceSignalsByPlatform.remove(platform)
+                        }
+                    }
+                }
+            } catch (error: Throwable) {
+                HubTrace.mark("CENTRAL_PRESENCE_WATCHER_ERROR", null, "error" to (error.message ?: error.javaClass.simpleName))
+            } finally {
+                watcherHandler.postDelayed(this, 750L)
+            }
+        }
+    }
+
     private val uberOfferWatcher = object : Runnable {
         override fun run() {
             // La presencia de la señal fuente se vigila independientemente
@@ -272,6 +352,8 @@ class TripOfferAccessibilityService : AccessibilityService() {
         AccessibilityHealthMonitor.init(applicationContext)
         AccessibilityHealthMonitor.onServiceConnected()
         Stage0Diagnostics.onServiceConnected(this)
+        watcherHandler.removeCallbacks(centralPresenceWatcher)
+        watcherHandler.postDelayed(centralPresenceWatcher, 750L)
         HubTrace.mark(
             "SERVICE_CONNECTED",
             null,
@@ -748,10 +830,8 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 ConcurrentHashMap.newKeySet<String>()
             }
             activeSignals.add(sourceSignalId)
-            while (activeSignals.size > 64) {
-                val iterator = activeSignals.iterator()
-                if (iterator.hasNext()) activeSignals.remove(iterator.next()) else break
-            }
+            // No limitar ni expulsar identidades activas: solo se retiran cuando
+            // el evaluador confirma dos snapshots ABSENT completos e independientes.
         }
 
         // Árbol parcial: no se usa para admisión ni para señales de ciclo de viaje.
