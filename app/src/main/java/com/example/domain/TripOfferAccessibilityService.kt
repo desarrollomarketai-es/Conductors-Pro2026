@@ -48,7 +48,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
     )
 
     private val sourceSnapshotCounter = AtomicLong(0L)
-    private val activeSourceSignalByPlatform = ConcurrentHashMap<HubPlatform, String>()
+    private val activeSourceSignalsByPlatform = ConcurrentHashMap<HubPlatform, MutableSet<String>>()
 
 
     private var serviceJob = SupervisorJob()
@@ -690,11 +690,11 @@ class TripOfferAccessibilityService : AccessibilityService() {
         val sourcePlatform = com.example.hub.detector.CaptureDispatcher.platformForPackage(effectivePkg)
             ?: return
         if (extraction.visibility != SourceOfferVisibility.VISIBLE) {
-            val activeSignalId = activeSourceSignalByPlatform[sourcePlatform]
-            if (activeSignalId != null) {
-                val sourceState = if (
-                    extraction.visibility == SourceOfferVisibility.ABSENT && extraction.treeComplete
-                ) SourceSignalState.ABSENT else SourceSignalState.UNKNOWN
+            val activeSignalIds = activeSourceSignalsByPlatform[sourcePlatform]?.toList().orEmpty()
+            val sourceState = if (
+                extraction.visibility == SourceOfferVisibility.ABSENT && extraction.treeComplete
+            ) SourceSignalState.ABSENT else SourceSignalState.UNKNOWN
+            activeSignalIds.forEach { activeSignalId ->
                 hubEngine.processObservation(
                     com.example.hub.detector.AgentObservation.SourcePresenceObserved(
                         platform = sourcePlatform,
@@ -707,7 +707,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
             }
             HubTrace.mark(
                 "CENTRAL_SOURCE_SNAPSHOT",
-                activeSourceSignalByPlatform[sourcePlatform],
+                activeSignalIds.joinToString(",").take(120),
                 "platform" to sourcePlatform.name,
                 "visibility" to extraction.visibility.name,
                 "treeComplete" to extraction.treeComplete,
@@ -727,7 +727,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
             )
             return
         }
-        activeSourceSignalByPlatform[sourcePlatform] = sourceSignalId
+        val activeSignals = activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
+            ConcurrentHashMap.newKeySet<String>()
+        }
+        activeSignals.add(sourceSignalId)
 
         if (extractedText.length < 8) {
             return
