@@ -3,6 +3,7 @@ package com.example.hub.data
 import android.content.Context
 import com.example.data.local.AppDatabase
 import com.example.data.model.TripRecord
+import com.example.data.model.SourceSignalEntity
 import com.example.data.repository.TripRepository
 import com.example.data.repository.TripTransitionResult
 import com.example.hub.engine.TripLifecycle
@@ -29,6 +30,38 @@ class HubDatabase private constructor(context: Context) {
     fun observeAllTrips(): Flow<List<TripRecord>> = appDb.tripDao().getAllTrips()
 
     suspend fun getAllTripsSnapshot(): List<TripRecord> = roomRepository.getAllTripsList()
+
+    /** Persistencia independiente de la vida de la tarjeta HUB. */
+    suspend fun persistSourceSignal(
+        platform: HubPlatform,
+        sourceSignalId: String,
+        offerId: String
+    ) {
+        require(sourceSignalId.isNotBlank())
+        appDb.sourceSignalDao().upsert(
+            SourceSignalEntity(
+                platform = platform.name,
+                sourceSignalId = sourceSignalId,
+                offerId = offerId,
+                active = true,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun getActiveSourceSignals(): List<SourceSignalEntity> =
+        appDb.sourceSignalDao().getActiveSignals()
+
+    suspend fun releaseSourceSignal(
+        platform: HubPlatform,
+        sourceSignalId: String,
+        observedAt: Long
+    ): Boolean = appDb.sourceSignalDao().markInactive(
+        platform = platform.name,
+        sourceSignalId = sourceSignalId,
+        updatedAt = observedAt
+    ) > 0
+
 
     /**
      * Persiste la oferta detectada y devuelve la fila real (con su `id`).
