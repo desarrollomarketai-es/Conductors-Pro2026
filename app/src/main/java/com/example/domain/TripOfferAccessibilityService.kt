@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.example.hub.detector.OfferPresenceObservation
 import com.example.hub.detector.SourceSignalState
 import com.example.hub.detector.SourceOfferVisibility
+import com.example.hub.detector.SourceOfferVisibilityClassifier
 import com.example.hub.detector.SourceWindowEvidence
 import com.example.hub.detector.OfferRejectionDetector
 import com.example.hub.detector.RejectionClick
