@@ -222,6 +222,13 @@ class HubEngine private constructor(context: Context) {
         }
     }
 
+    suspend fun activeSourceSignalIds(): Map<HubPlatform, List<String>> {
+        startupRestoreComplete.await()
+        return CaptureDispatcher.SUPPORTED_PLATFORMS.associateWith { platform ->
+            centralOfferEvaluator.activeSignals(platform).map { it.sourceSignalId }
+        }.filterValues { it.isNotEmpty() }
+    }
+
     @Synchronized
     fun observeSourcePresence(obs: AgentObservation.SourcePresenceObserved): CentralOfferDecision {
         if (!startupRestoreComplete.isCompleted) return CentralOfferDecision.IGNORE_UNKNOWN
