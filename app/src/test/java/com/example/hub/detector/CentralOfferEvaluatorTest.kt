@@ -1,0 +1,95 @@
+package com.example.hub.detector
+
+import com.example.hub.model.HubPlatform
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CentralOfferEvaluatorTest {
+    private val evaluator = CentralOfferEvaluator()
+    private val signature = OfferPresenceSignature.create(
+        HubPlatform.UBER, 4500.0, "Av. Corrientes 1234", "Palermo"
+    )!!
+
+    private fun observation(
+        state: SourceSignalState,
+        snapshot: String,
+        id: String = "uber-window-7:offer-slot-A",
+        complete: Boolean = true,
+        value: OfferPresenceSignature? = signature
+    ) = CentralOfferObservation(
+        platform = HubPlatform.UBER,
+        sourceSignalId = id,
+        signature = value,
+        state = state,
+        snapshotId = snapshot,
+        treeComplete = complete
+    )
+
+    @Test fun thousandRepeatedEventsAdmitOnlyOnce() {
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0")))
+        repeat(1000) { index ->
+            assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+                evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s$index")))
+        }
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+    }
+
+    @Test fun hubDismissalIsNotAReleaseOperation() {
+        evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0"))
+        repeat(50) { index ->
+            assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+                evaluator.evaluate(observation(SourceSignalState.VISIBLE, "dismissed-$index")))
+        }
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+    }
+
+    @Test fun unknownOrIncompleteAbsenceNeverReleases() {
+        evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0"))
+        assertEquals(CentralOfferDecision.IGNORE_UNKNOWN,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "bad-absent", complete = false)))
+        assertEquals(CentralOfferDecision.IGNORE_UNKNOWN,
+            evaluator.evaluate(observation(SourceSignalState.UNKNOWN, "unknown")))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+        assertEquals(0, evaluator.activeSignals(HubPlatform.UBER).single().consecutiveAbsentSnapshots)
+    }
+
+    @Test fun twoCompleteAbsentSnapshotsReleaseOnlyThatSignalInstance() {
+        evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0"))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "absent-1")))
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "absent-2")))
+        assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "new-visible")))
+    }
+
+    @Test fun unknownBetweenAbsencesResetsConsecutiveCount() {
+        evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0"))
+        evaluator.evaluate(observation(SourceSignalState.ABSENT, "a1"))
+        evaluator.evaluate(observation(SourceSignalState.UNKNOWN, "u"))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "a2")))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).single().consecutiveAbsentSnapshots)
+    }
+
+    @Test fun differentSignalInstancesCanCoexistAndSameSignatureCanReturn() {
+        evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a0", id = "signal-A"))
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "b0", id = "signal-B")))
+        evaluator.evaluate(observation(SourceSignalState.ABSENT, "a1", id = "signal-A"))
+        evaluator.evaluate(observation(SourceSignalState.ABSENT, "a2", id = "signal-A"))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a3", id = "signal-A")))
+    }
+
+    @Test fun invalidOrMismatchedIdentityIsNotAdmitted() {
+        assertEquals(CentralOfferDecision.INVALID_IDENTITY,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", id = " ", value = signature)))
+        assertEquals(CentralOfferDecision.INVALID_IDENTITY,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s1", value = null)))
+    }
+}
