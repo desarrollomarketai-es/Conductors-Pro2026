@@ -31,3 +31,26 @@ The controller keeps both ID suppression and functional snapshots (platform, far
 ## Validation boundary
 
 This is a source-level finding, not a device reproduction. No APK was built or installed for this audit. Existing CI success does not validate Android Accessibility window lifecycle or high-demand UI behavior. Required next tests are synthetic source-signal bursts, dismissal while still visible, source disappearance/reappearance, multiple legitimate offers under load, and active-trip finalization during offer bursts.
+
+
+## Follow-up findings — central admission and source evidence
+
+### CI for this audit commit
+
+GitHub Actions run **#184** for commit `76932fd50c1ecb69bbfd951568e45dd29a60e0b2` completed successfully. This validates the workflow's configured checks for that commit; it does not establish runtime correctness of the Accessibility pipeline or burst behavior.
+
+### A second, independent permanent-deduplication blocker
+
+`HubEngine.handleOfferObserved` still calls `OfferDeduplicator.isDuplicateOffer` before persistence and UI admission. `OfferDeduplicator` stores functional signatures in `seenSignatures` and explicitly does not evict them by time or capacity. Its `clear()` is the only general reset. Consequently, even if a future source-presence coordinator correctly releases a signal after verified disappearance, the same platform + fare + origin + destination can still be rejected forever by the downstream deduplicator. This contradicts the required rule that the same offer content may be admitted again after a genuine source disappearance/reappearance.
+
+This must not be “fixed” by simply disabling the deduplicator today: without a lifecycle-aware admission gate already wired before persistence, repeated Accessibility/OCR events could create duplicate Room records and HUB presentations. The permanent signature cache must be replaced or subordinated as part of the integrated evaluator change, with tests proving both burst suppression and legitimate reappearance.
+
+### Source snapshot cannot currently prove absence
+
+The production extractor `extractTargetedOfferText` returns only `Pair<String, String>` (text and package). It does not return traversal completeness, recovered window identity, or read errors. The recursive `collectNodeTexts` silently returns on depth overflow, inaccessible/null children, filtered nodes, and caught exceptions. Therefore a short/empty/partial extraction cannot safely be interpreted as ABSENT.
+
+The existing `TreeTraversalAudit` model is not connected to this traversal. The current `isDriverOfferStillVisible` helper also returns nullable Boolean based on a separate best-effort scan and is not a trustworthy absence signal. Production must emit UNKNOWN whenever any part of the source tree is missing, unreadable, truncated, filtered, or belongs to another package. Only a complete, correctly attributed snapshot with explicit non-offer screen evidence may count toward the two-consecutive-ABSENT release rule.
+
+### Admission architecture remains incomplete
+
+The current `OfferPresenceCoordinator` is not connected to `TripOfferAccessibilityService` or `HubEngine`. It also allows only one active signature per platform and blocks a different signature until absence; this behavior alone cannot safely arbitrate legitimate replacement/new offers. The next implementation must define source-instance lifecycle and replacement semantics before wiring it into the single admission gate. Capture IDs and the functional signature are not source-instance identities.
