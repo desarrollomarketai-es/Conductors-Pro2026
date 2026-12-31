@@ -97,7 +97,10 @@ class CentralOfferEvaluator(
             }
             SourceSignalState.VISIBLE -> {
                 val signature = observation.signature
-                if ((signature != null && signature.platform != observation.platform) || !observation.treeComplete) {
+                if (signature != null && signature.platform != observation.platform) {
+                    return CentralOfferDecision.INVALID_IDENTITY
+                }
+                if (!observation.treeComplete) {
                     current?.apply {
                         absentSnapshots = 0
                         lastSnapshotId = observation.snapshotId
