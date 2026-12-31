@@ -97,10 +97,22 @@ class CentralOfferEvaluatorTest {
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a3", id = "signal-A")))
     }
 
-    @Test fun invalidOrMismatchedIdentityIsNotAdmitted() {
+    @Test fun structuralIdentityAdmitsWithoutCommercialSignature() {
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", value = null)))
+    }
+
+    @Test fun emptyStructuralIdentityOrMismatchedSignatureIsRejected() {
         assertEquals(CentralOfferDecision.INVALID_IDENTITY,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", id = " ", value = signature)))
-        assertEquals(CentralOfferDecision.INVALID_IDENTITY,
-            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s1", value = null)))
+        val mismatched = CentralOfferObservation(
+            platform = HubPlatform.DIDI,
+            sourceSignalId = "didi-slot-1",
+            signature = signature,
+            state = SourceSignalState.VISIBLE,
+            snapshotId = "didi-s0",
+            treeComplete = true
+        )
+        assertEquals(CentralOfferDecision.INVALID_IDENTITY, evaluator.evaluate(mismatched))
     }
 }
