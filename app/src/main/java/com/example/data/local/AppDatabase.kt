@@ -1128,8 +1128,8 @@ abstract class AppDatabase : RoomDatabase() {
                     CREATE TABLE IF NOT EXISTS source_signal_presence (
                         platform TEXT NOT NULL,
                         sourceSignalId TEXT NOT NULL,
-                        offerId TEXT NOT NULL DEFAULT '',
-                        active INTEGER NOT NULL DEFAULT 1,
+                        offerId TEXT NOT NULL,
+                        active INTEGER NOT NULL,
                         updatedAt INTEGER NOT NULL,
                         PRIMARY KEY(platform, sourceSignalId)
                     )
