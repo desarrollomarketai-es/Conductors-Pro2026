@@ -72,17 +72,33 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     val rootPkg = root.packageName?.toString()?.lowercase(Locale.ROOT) ?: ""
                     if (rootPkg.contains("uber")) {
                         val sb = StringBuilder()
-                        fun collectText(node: AccessibilityNodeInfo?, depth: Int) {
-                            if (node == null || depth > 12) return
-                            node.text?.let { sb.append(it).append(' ') }
-                            node.contentDescription?.let { sb.append(it).append(' ') }
-                            for (i in 0 until node.childCount) {
-                                collectText(node.getChild(i), depth + 1)
+                        // La ausencia solo es evidencia cuando se pudo leer todo el
+                        // árbol. Un hijo inaccesible, excepción o límite de profundidad
+                        // convierte esta captura en UNKNOWN, nunca en "oferta retirada".
+                        fun collectText(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+                            if (node == null || depth > 40) return false
+                            return try {
+                                node.text?.let { sb.append(it).append(' ') }
+                                node.contentDescription?.let { sb.append(it).append(' ') }
+                                val childCount = node.childCount
+                                for (i in 0 until childCount) {
+                                    val child = try { node.getChild(i) } catch (_: Throwable) { null }
+                                        ?: return false
+                                    val childComplete = try {
+                                        collectText(child, depth + 1)
+                                    } finally {
+                                        try { child.recycle() } catch (_: Throwable) {}
+                                    }
+                                    if (!childComplete) return false
+                                }
+                                true
+                            } catch (_: Throwable) {
+                                false
                             }
                         }
-                        collectText(root, 0)
+                        val treeComplete = collectText(root, 0)
                         val screenText = sb.toString().trim()
-                        if (screenText.length >= 15) {
+                        if (treeComplete && screenText.length >= 15) {
                             val isEarningsScreen = AppFilterGuard.isEarningsOrWalletScreen(screenText)
                             val hasOffer = !isEarningsScreen && AppFilterGuard.hasAuthenticDriverOfferBrand(
                                 screenText,
@@ -95,6 +111,21 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                     signalTimestamp = captureTs,
                                     signalUptimeMs = captureUptimeMs
                                 ) != null
+                            // No inferir ausencia por la mera falta de palabras de oferta.
+                            // Solo una pantalla explícita de saldo/ganancias o viaje en curso
+                            // puede alimentar el detector como señal negativa completa.
+                            val explicitNonOfferScreen = isEarningsScreen || inProgress
+                            if (!hasOffer && !explicitNonOfferScreen) {
+                                HubTrace.mark(
+                                    "WATCHER_VISIBILITY_UNKNOWN",
+                                    rejectionDetector.activeRef(HubPlatform.UBER),
+                                    "pkg" to rootPkg,
+                                    "chars" to screenText.length,
+                                    "treeComplete" to treeComplete
+                                )
+                                watcherHandler.postDelayed(this, 500L)
+                                return
+                            }
                             val decision = rejectionDetector.onPresence(
                                 OfferPresenceObservation(
                                     platform = HubPlatform.UBER,
