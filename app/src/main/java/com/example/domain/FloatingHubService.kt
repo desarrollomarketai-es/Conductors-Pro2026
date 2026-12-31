@@ -581,6 +581,10 @@ object UnifiedFloatingHubController {
             )
             if (evictIndex >= 0) {
                 val evicted = pendingOffersQueue.removeAt(evictIndex)
+                // La expulsión visual debe quedar suprimida mientras Room termina
+                // la expiración asíncrona; de lo contrario, una emisión antigua de
+                // pendingOfferRecords podría volver a insertar esta misma fila.
+                markSuppressed(evicted.trip)
                 appContext?.let { ctx ->
                     HubEngine.getInstance(ctx).expireOfferFromHub(evicted.trip)
                 }
@@ -642,9 +646,12 @@ object UnifiedFloatingHubController {
 
     private fun isOfferSuppressed(trip: TripRecord): Boolean {
         val now = System.currentTimeMillis()
-        val ids = listOf(trip.offerId, trip.hubOfferId).filter { it.isNotBlank() }
-        if (ids.any { suppressedOfferIds.containsKey(it) }) {
-            ids.forEach { if (suppressedOfferIds.containsKey(it)) suppressedOfferIds[it] = now }
+        val keys = buildList {
+            addAll(listOf(trip.offerId, trip.hubOfferId).filter { it.isNotBlank() })
+            if (trip.id > 0L) add("row:${trip.id}")
+        }
+        if (keys.any { suppressedOfferIds.containsKey(it) }) {
+            keys.forEach { if (suppressedOfferIds.containsKey(it)) suppressedOfferIds[it] = now }
             return true
         }
         return false
