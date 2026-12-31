@@ -172,7 +172,10 @@ class MultiAgentArchitectureAndHubTest {
             origin = "Palermo",
             destination = "Recoleta",
             captureMethod = CaptureMethod.ACCESSIBILITY,
-            externalOfferId = "uber-q-1"
+            externalOfferId = "uber-q-1",
+            sourceSignalId = "uber-window-queue:slot-1",
+            sourceSnapshotId = "uber-snapshot-1",
+            sourceTreeComplete = true
         )
         val didiObs = AgentObservation.OfferObserved(
             platform = HubPlatform.DIDI,
@@ -181,8 +184,11 @@ class MultiAgentArchitectureAndHubTest {
             durationMinutes = 15.0,
             origin = "Villa Crespo",
             destination = "San Telmo",
-            captureMethod = CaptureMethod.OCR,
-            externalOfferId = "didi-q-2"
+            captureMethod = CaptureMethod.ACCESSIBILITY,
+            externalOfferId = "didi-q-2",
+            sourceSignalId = "didi-window-queue:slot-1",
+            sourceSnapshotId = "didi-snapshot-1",
+            sourceTreeComplete = true
         )
 
         val uberOffer = hubEngine.processObservation(uberObs)
