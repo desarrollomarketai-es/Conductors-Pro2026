@@ -1501,6 +1501,8 @@ class TripOfferAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
+        watcherHandler.removeCallbacks(centralPresenceWatcher)
+        watcherHandler.removeCallbacks(uberOfferWatcher)
         Log.i(TAG, "TripOfferAccessibilityService Unbound")
         try {
             AccessibilityHealthMonitor.onServiceLost("unbind")
