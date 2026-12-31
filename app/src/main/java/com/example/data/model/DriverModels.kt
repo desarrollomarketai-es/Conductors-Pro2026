@@ -174,6 +174,23 @@ data class ProcessedOfferEntity(
 )
 
 /**
+ * Identidad estructural persistente de una señal visible en la app conductora.
+ * No depende de tarifa/ruta y permanece activa aunque el HUB cierre la tarjeta.
+ */
+@Entity(
+    tableName = "source_signal_presence",
+    primaryKeys = ["platform", "sourceSignalId"],
+    indices = [Index(value = ["active"], name = "index_source_signal_presence_active")]
+)
+data class SourceSignalEntity(
+    val platform: String,
+    val sourceSignalId: String,
+    val offerId: String = "",
+    val active: Boolean = true,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+/**
  * Historial inmutable de cambios de estado de un viaje.
  *
  * Cada transición (normal o corrección) agrega una fila. Nunca se actualiza ni
