@@ -7,21 +7,18 @@ import org.junit.Test
 
 class TreeTraversalAuditTest {
     private fun completeBuilder() = TreeTraversalAuditBuilder(
-        expectedPackage = "com.ubercab.driver",
-        observedPackage = "com.ubercab.driver",
-        source = AccessibilitySnapshotSource.INTERACTIVE_WINDOW,
-        rootRecovered = true
+        "com.ubercab.driver", "com.ubercab.driver",
+        AccessibilitySnapshotSource.INTERACTIVE_WINDOW, true
     )
 
     @Test
     fun fullyVisitedTreeCanBeUsedAsStructuralEvidence() {
         val builder = completeBuilder()
-        builder.recordNode(childCount = 2)
-        builder.recordChildRead(retrieved = true)
-        builder.recordChildRead(retrieved = true)
-        builder.recordNode(childCount = 0)
-        builder.recordNode(childCount = 0)
-
+        builder.recordNode(2)
+        builder.recordChildRead(true)
+        builder.recordChildRead(true)
+        builder.recordNode(0)
+        builder.recordNode(0)
         val audit = builder.build()
         assertEquals(3, audit.nodesVisited)
         assertEquals(2, audit.expectedChildren)
@@ -32,12 +29,11 @@ class TreeTraversalAuditTest {
     }
 
     @Test
-    fun inaccessibleChildMakesTreeIncompleteEvenWhenOtherNodesWereRead() {
+    fun inaccessibleChildMakesTreeIncomplete() {
         val builder = completeBuilder()
-        builder.recordNode(childCount = 2)
-        builder.recordChildRead(retrieved = true)
-        builder.recordChildRead(retrieved = false)
-
+        builder.recordNode(2)
+        builder.recordChildRead(true)
+        builder.recordChildRead(false)
         val audit = builder.build()
         assertEquals(1, audit.inaccessibleChildren)
         assertEquals(1, audit.readErrors)
@@ -47,9 +43,8 @@ class TreeTraversalAuditTest {
     @Test
     fun unattemptedChildrenRevealTruncatedTraversal() {
         val builder = completeBuilder()
-        builder.recordNode(childCount = 3)
-        builder.recordChildRead(retrieved = true)
-
+        builder.recordNode(3)
+        builder.recordChildRead(true)
         val audit = builder.build()
         assertEquals(3, audit.expectedChildren)
         assertEquals(1, audit.childReadsAttempted)
@@ -59,12 +54,12 @@ class TreeTraversalAuditTest {
     @Test
     fun depthLimitAndInterruptedTraversalCannotProveAbsence() {
         val depthLimited = completeBuilder()
-        depthLimited.recordNode(childCount = 0)
+        depthLimited.recordNode(0)
         depthLimited.recordDepthLimitHit()
         assertFalse(depthLimited.build().mayProveAbsence)
 
         val interrupted = completeBuilder()
-        interrupted.recordNode(childCount = 0)
+        interrupted.recordNode(0)
         interrupted.recordTraversalInterrupted()
         assertFalse(interrupted.build().mayProveAbsence)
     }
@@ -94,23 +89,32 @@ class TreeTraversalAuditTest {
         assertFalse(failed.build().mayProveAbsence)
 
         val missingRoot = TreeTraversalAuditBuilder(
-            "com.ubercab.driver", null,
-            AccessibilitySnapshotSource.NONE, false
+            "com.ubercab.driver", null, AccessibilitySnapshotSource.NONE, false
         )
         assertFalse(missingRoot.build().mayProveAbsence)
     }
 
     @Test
-    fun filteringIsVisibleInAuditButDoesNotSilentlyInvalidateCompleteTraversal() {
+    fun skippedNodeSubtreesAreNotMistakenForCompleteTraversal() {
         val builder = completeBuilder()
         builder.recordNode(0)
         builder.recordPackageFilteredNode()
         builder.recordViewIdFilteredNode()
         builder.recordText(candidate = true, relevant = false)
-
         val audit = builder.build()
         assertEquals(1, audit.nodesFilteredByPackage)
         assertEquals(1, audit.nodesFilteredByViewId)
+        assertEquals(1, audit.textCandidates)
+        assertEquals(0, audit.relevantTexts)
+        assertFalse(audit.structuralTraversalComplete)
+    }
+
+    @Test
+    fun textRelevanceFilteringAloneDoesNotHideTreeStructure() {
+        val builder = completeBuilder()
+        builder.recordNode(0)
+        builder.recordText(candidate = true, relevant = false)
+        val audit = builder.build()
         assertEquals(1, audit.textCandidates)
         assertEquals(0, audit.relevantTexts)
         assertTrue(audit.structuralTraversalComplete)

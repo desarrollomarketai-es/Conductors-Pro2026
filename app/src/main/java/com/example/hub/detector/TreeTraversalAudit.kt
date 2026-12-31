@@ -13,12 +13,8 @@ enum class AccessibilitySnapshotSource {
 }
 
 /**
- * Auditable structural facts collected while traversing one accessibility tree.
- *
- * This type does not decide whether an offer is visible. It only records whether
- * the traversal had enough structural integrity to let a higher-level classifier
- * reason about absence. Text filters are counted separately and never make a
- * partial traversal complete.
+ * Structural facts collected while traversing one accessibility tree.
+ * This records evidence quality; it does not itself classify offer visibility.
  */
 data class TreeTraversalAudit(
     val expectedPackage: String,
@@ -42,6 +38,10 @@ data class TreeTraversalAudit(
         get() = expectedPackage.isNotBlank() &&
             observedPackage?.trim()?.equals(expectedPackage.trim(), ignoreCase = true) == true
 
+    /**
+     * Any skipped node subtree is conservatively incomplete. Text-level
+     * relevance filtering is separate and does not hide tree structure.
+     */
     val structuralTraversalComplete: Boolean
         get() = rootRecovered &&
             packageMatches &&
@@ -52,6 +52,8 @@ data class TreeTraversalAudit(
             inaccessibleChildren == 0 &&
             depthLimitHits == 0 &&
             !traversalInterrupted &&
+            nodesFilteredByPackage == 0 &&
+            nodesFilteredByViewId == 0 &&
             childReadsAttempted == expectedChildren &&
             childrenRetrieved == expectedChildren
 
@@ -59,10 +61,7 @@ data class TreeTraversalAudit(
         get() = structuralTraversalComplete
 }
 
-/**
- * Mutable accumulator intended to be used locally by a single traversal.
- * Call recordChildRead exactly once for every child index attempted.
- */
+/** Mutable accumulator for a single traversal, not shared between threads. */
 class TreeTraversalAuditBuilder(
     private val expectedPackage: String,
     private val observedPackage: String?,
@@ -92,6 +91,7 @@ class TreeTraversalAuditBuilder(
         expectedChildren += childCount
     }
 
+    /** Call exactly once for every child index attempted. */
     fun recordChildRead(retrieved: Boolean) {
         childReadsAttempted++
         if (retrieved) childrenRetrieved++ else {
@@ -100,26 +100,16 @@ class TreeTraversalAuditBuilder(
         }
     }
 
-    fun recordReadError() {
-        readErrors++
-    }
+    fun recordReadError() { readErrors++ }
 
     fun recordDepthLimitHit() {
         depthLimitHits++
         traversalInterrupted = true
     }
 
-    fun recordTraversalInterrupted() {
-        traversalInterrupted = true
-    }
-
-    fun recordPackageFilteredNode() {
-        nodesFilteredByPackage++
-    }
-
-    fun recordViewIdFilteredNode() {
-        nodesFilteredByViewId++
-    }
+    fun recordTraversalInterrupted() { traversalInterrupted = true }
+    fun recordPackageFilteredNode() { nodesFilteredByPackage++ }
+    fun recordViewIdFilteredNode() { nodesFilteredByViewId++ }
 
     fun recordText(candidate: Boolean, relevant: Boolean) {
         if (candidate) textCandidates++
@@ -127,21 +117,9 @@ class TreeTraversalAuditBuilder(
     }
 
     fun build(): TreeTraversalAudit = TreeTraversalAudit(
-        expectedPackage = expectedPackage,
-        observedPackage = observedPackage,
-        source = source,
-        rootRecovered = rootRecovered,
-        nodesVisited = nodesVisited,
-        expectedChildren = expectedChildren,
-        childReadsAttempted = childReadsAttempted,
-        childrenRetrieved = childrenRetrieved,
-        inaccessibleChildren = inaccessibleChildren,
-        readErrors = readErrors,
-        depthLimitHits = depthLimitHits,
-        traversalInterrupted = traversalInterrupted,
-        nodesFilteredByPackage = nodesFilteredByPackage,
-        nodesFilteredByViewId = nodesFilteredByViewId,
-        textCandidates = textCandidates,
-        relevantTexts = relevantTexts
+        expectedPackage, observedPackage, source, rootRecovered,
+        nodesVisited, expectedChildren, childReadsAttempted, childrenRetrieved,
+        inaccessibleChildren, readErrors, depthLimitHits, traversalInterrupted,
+        nodesFilteredByPackage, nodesFilteredByViewId, textCandidates, relevantTexts
     )
 }
