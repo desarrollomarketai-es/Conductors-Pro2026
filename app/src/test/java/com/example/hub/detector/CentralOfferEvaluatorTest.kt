@@ -66,6 +66,17 @@ class CentralOfferEvaluatorTest {
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "new-visible")))
     }
 
+    @Test fun replayingSameAbsentSnapshotDoesNotCountTwice() {
+        evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0"))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "same-absent")))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "same-absent")))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).single().consecutiveAbsentSnapshots)
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "different-absent")))
+    }
+
     @Test fun unknownBetweenAbsencesResetsConsecutiveCount() {
         evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0"))
         evaluator.evaluate(observation(SourceSignalState.ABSENT, "a1"))
