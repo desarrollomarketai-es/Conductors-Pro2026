@@ -33,7 +33,7 @@ data class CentralOfferObservation(
 data class CentralOfferPresence(
     val platform: HubPlatform,
     val sourceSignalId: String,
-    val signature: OfferPresenceSignature,
+    val signature: OfferPresenceSignature?,
     val consecutiveAbsentSnapshots: Int,
     val lastSnapshotId: String
 )
@@ -44,7 +44,7 @@ class CentralOfferEvaluator(
     init { require(requiredAbsentSnapshots >= 1) }
 
     private data class ActiveSignal(
-        val signature: OfferPresenceSignature,
+        var signature: OfferPresenceSignature?,
         var absentSnapshots: Int = 0,
         var lastSnapshotId: String = ""
     )
@@ -97,8 +97,7 @@ class CentralOfferEvaluator(
             }
             SourceSignalState.VISIBLE -> {
                 val signature = observation.signature
-                    ?: return CentralOfferDecision.INVALID_IDENTITY
-                if (signature.platform != observation.platform || !observation.treeComplete) {
+                if ((signature != null && signature.platform != observation.platform) || !observation.treeComplete) {
                     current?.apply {
                         absentSnapshots = 0
                         lastSnapshotId = observation.snapshotId
@@ -109,8 +108,9 @@ class CentralOfferEvaluator(
                     platformSignals[id] = ActiveSignal(signature, lastSnapshotId = observation.snapshotId)
                     CentralOfferDecision.ADMIT_NEW_INSTANCE
                 } else {
-                    // La misma identidad de señal sigue visible. Cambios de precio
-                    // o texto son actualización, no una segunda ventana/oferta.
+                    // La misma identidad estructural sigue visible. La firma
+                    // comercial es solo metadato opcional y jamás decide admisión.
+                    current.signature = signature ?: current.signature
                     current.absentSnapshots = 0
                     current.lastSnapshotId = observation.snapshotId
                     CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
