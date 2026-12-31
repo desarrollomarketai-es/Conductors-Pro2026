@@ -681,13 +681,8 @@ object CaptureDispatcher {
             }
         }
 
-        // Solo consumir el intervalo cuando se obtuvo una oferta válida. Un frame
-        // ilegible o una pantalla ajena no debe bloquear el reintento del mismo texto.
-        if (observation is AgentObservation.OfferObserved &&
-            !claimDispatch(rawText, observation.platform, System.currentTimeMillis())
-        ) {
-            return null
-        }
+        // No se descarta por hash ni ventana temporal: la identidad de instancia
+        // y la supresión de repeticiones pertenecen exclusivamente al evaluador central.
         return if (observation is AgentObservation.OfferObserved) {
             observation.copy(
                 sourceSignalId = sourceSignalId,
