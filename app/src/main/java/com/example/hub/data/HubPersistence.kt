@@ -39,7 +39,7 @@ class HubDatabase private constructor(context: Context) {
         observedAt: Long
     ) {
         require(sourceSignalId.isNotBlank())
-        appDb.sourceSignalDao().upsert(
+        appDb.sourceSignalDao().upsertActive(
             SourceSignalEntity(
                 platform = platform.name,
                 sourceSignalId = sourceSignalId,
