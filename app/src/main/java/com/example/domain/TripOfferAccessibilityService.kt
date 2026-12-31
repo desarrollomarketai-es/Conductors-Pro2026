@@ -1114,9 +1114,9 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                 val className = node.className?.toString().orEmpty()
                                 val structuralPath = path.takeLast(8).joinToString(".")
                                 val structuralAnchor = if (viewId.isNotBlank()) {
-                                    "view=$viewId|class=$className|bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
+                                    "view=$viewId|class=$className"
                                 } else {
-                                    "class=$className|bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}|path=$structuralPath"
+                                    "class=$className|path=$structuralPath"
                                 }
                                 anchor = structuralAnchor
                             }
@@ -1483,6 +1483,8 @@ class TripOfferAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        watcherHandler.removeCallbacks(centralPresenceWatcher)
+        watcherHandler.removeCallbacks(uberOfferWatcher)
         super.onDestroy()
         Log.i(TAG, "TripOfferAccessibilityService Destroyed")
         try {
