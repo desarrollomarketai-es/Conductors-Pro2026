@@ -92,25 +92,54 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 val currentWindows = try { windows } catch (_: Throwable) { null }
                 activeSnapshot.forEach { (platform, signalId) ->
                     val sourcePackage = signalId.substringAfter("pkg=", "").substringBefore("|")
-                    var recovered = false
-                    var complete = true
+                    val expectedWindowId = signalId.substringAfter("|window=", "").substringBefore("|")
+                    val expectedAnchor = signalId.substringAfter("|window=" + expectedWindowId + "|", "")
+                    var sourceWindowRecovered = false
+                    var treeComplete = true
+                    var signalNodeFound = false
                     val screenText = StringBuilder()
 
-                    if (currentWindows != null && sourcePackage.isNotBlank()) {
+                    if (currentWindows != null && sourcePackage.isNotBlank() && expectedWindowId.isNotBlank()) {
                         for (window in currentWindows) {
+                            if (window.id.toString() != expectedWindowId) continue
                             val root = try { window.root } catch (_: Throwable) { null } ?: continue
                             try {
                                 val pkg = root.packageName?.toString()?.lowercase(Locale.ROOT).orEmpty()
                                 if (pkg != sourcePackage) continue
-                                recovered = true
-                                fun walk(node: AccessibilityNodeInfo?, depth: Int): Boolean {
+                                sourceWindowRecovered = true
+
+                                fun walk(node: AccessibilityNodeInfo?, depth: Int, path: MutableList<Int>): Boolean {
                                     if (node == null || depth > 40) return false
                                     return try {
-                                        node.text?.toString()?.takeIf { it.isNotBlank() }?.let { screenText.append(it).append(' ') }
-                                        node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { screenText.append(it).append(' ') }
+                                        val nodePkg = node.packageName?.toString()?.lowercase(Locale.ROOT).orEmpty()
+                                        if (nodePkg.isNotBlank() && nodePkg != sourcePackage) return false
+                                        val ownText = node.text?.toString()?.trim().orEmpty()
+                                        val ownDescription = node.contentDescription?.toString()?.trim().orEmpty()
+                                        if (ownText.isNotBlank()) screenText.append(ownText).append(' ')
+                                        if (ownDescription.isNotBlank()) screenText.append(ownDescription).append(' ')
+
+                                        val candidateText = sequenceOf(ownText, ownDescription)
+                                            .firstOrNull {
+                                                it.length > 1 && !isOurAppText(it) &&
+                                                    (isRelevantOfferText(it) || AppFilterGuard.hasAuthenticDriverOfferBrand(it, sourcePackage))
+                                            }.orEmpty()
+                                        if (candidateText.isNotBlank()) {
+                                            val viewId = try { node.viewIdResourceName.orEmpty() } catch (_: Throwable) { "" }
+                                            val className = node.className?.toString().orEmpty()
+                                            val structuralPath = path.takeLast(8).joinToString(".")
+                                            val anchor = if (viewId.isNotBlank()) {
+                                                "view=" + viewId + "|class=" + className
+                                            } else {
+                                                "class=" + className + "|path=" + structuralPath
+                                            }
+                                            if (anchor == expectedAnchor) signalNodeFound = true
+                                        }
+
                                         for (index in 0 until node.childCount) {
                                             val child = try { node.getChild(index) } catch (_: Throwable) { null } ?: return false
-                                            val childOk = try { walk(child, depth + 1) } finally {
+                                            path.add(index)
+                                            val childOk = try { walk(child, depth + 1, path) } finally {
+                                                path.removeAt(path.lastIndex)
                                                 try { child.recycle() } catch (_: Throwable) {}
                                             }
                                             if (!childOk) return false
@@ -118,20 +147,23 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                         true
                                     } catch (_: Throwable) { false }
                                 }
-                                if (!walk(root, 0)) complete = false
+                                if (!walk(root, 0, mutableListOf())) treeComplete = false
                             } finally {
                                 try { root.recycle() } catch (_: Throwable) {}
                             }
                         }
                     } else {
-                        complete = false
+                        treeComplete = false
                     }
 
-                    val text = screenText.toString()
-                    val explicitAbsent = recovered && complete &&
-                        hasExplicitNonOfferScreenEvidence(text) &&
-                        !AppFilterGuard.hasAuthenticDriverOfferBrand(text, sourcePackage)
-                    val state = if (explicitAbsent) SourceSignalState.ABSENT else SourceSignalState.UNKNOWN
+                    // Se libera por ausencia del nodo/slot estructural exacto en
+                    // la misma ventana y con traversal completo; otra oferta en
+                    // otra tarjeta no mantiene viva la instancia anterior.
+                    val state = if (sourceWindowRecovered && treeComplete && !signalNodeFound) {
+                        SourceSignalState.ABSENT
+                    } else {
+                        SourceSignalState.UNKNOWN
+                    }
                     val snapshotId = "presence-" + android.os.SystemClock.uptimeMillis() + "-" + sourceSnapshotCounter.incrementAndGet()
                     val decision = com.example.hub.engine.HubEngine.getInstance(applicationContext)
                         .observeSourcePresence(
@@ -140,7 +172,7 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                 sourceSignalId = signalId,
                                 snapshotId = snapshotId,
                                 state = state,
-                                treeComplete = recovered && complete
+                                treeComplete = sourceWindowRecovered && treeComplete
                             )
                         )
                     if (decision == com.example.hub.detector.CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE) {
