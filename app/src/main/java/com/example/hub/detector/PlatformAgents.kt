@@ -578,38 +578,6 @@ object CaptureDispatcher {
         CabifyAgent()
     )
 
-    // Evita volver a ejecutar los parsers por el mismo frame capturado desde
-    // Accessibility/OCR en ráfagas. Una pantalla distinta se procesa de inmediato.
-    private val dispatchLock = Any()
-    private val lastDispatchByScreen = LinkedHashMap<String, Long>()
-    private const val DUPLICATE_SCREEN_INTERVAL_MS = 3_500L
-
-    /** Limpia el throttle entre pruebas; no se expone al flujo de producción. */
-    internal fun resetDispatchThrottleForTests() {
-        synchronized(dispatchLock) { lastDispatchByScreen.clear() }
-    }
-
-    private fun claimDispatch(rawText: String, platform: HubPlatform, now: Long): Boolean =
-        synchronized(dispatchLock) {
-            // La misma oferta puede llegar desde Accessibility con el paquete nativo
-            // y desde OCR con un paquete genérico. La identidad de plataforma evita
-            // que esas dos fuentes creen claves distintas para el mismo frame.
-            val key = "${platform.name}:${OfferTextNormalizer.stableScreenHash(rawText)}"
-            val previous = lastDispatchByScreen[key]
-            if (previous != null && now - previous < DUPLICATE_SCREEN_INTERVAL_MS) {
-                return@synchronized false
-            }
-            lastDispatchByScreen[key] = now
-            while (lastDispatchByScreen.size > 512) {
-                val iterator = lastDispatchByScreen.entries.iterator()
-                if (iterator.hasNext()) {
-                    iterator.next()
-                    iterator.remove()
-                } else break
-            }
-            true
-        }
-
     fun isExcludedAppVariant(packageName: String): Boolean {
         val lower = packageName.lowercase(Locale.ROOT)
         return lower.contains("passenger") ||
