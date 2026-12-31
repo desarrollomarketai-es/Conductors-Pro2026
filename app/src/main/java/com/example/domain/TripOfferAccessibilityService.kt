@@ -989,7 +989,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
                         val ownText = node.text?.toString()?.trim().orEmpty()
                         val ownDescription = node.contentDescription?.toString()?.trim().orEmpty()
                         val candidateText = sequenceOf(ownText, ownDescription)
-                            .firstOrNull { it.length > 1 && !isOurAppText(it) && isRelevantOfferText(it) }
+                            .firstOrNull {
+                                it.length > 1 && !isOurAppText(it) &&
+                                    (isRelevantOfferText(it) || AppFilterGuard.hasAuthenticDriverOfferBrand(it, observedPkg))
+                            }
                             .orEmpty()
 
                         if (candidateText.isNotBlank()) {
