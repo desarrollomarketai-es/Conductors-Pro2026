@@ -579,6 +579,18 @@ class HubEngine private constructor(context: Context) {
                 "ms" to (System.nanoTime() - persistStartedAt) / 1_000_000L,
                 "ok" to (persisted != null)
             )
+            if (persisted == null) {
+                // Sin identidad fuente durable no existe una admisión válida.
+                // Se conserva la señal central activa hasta que el watcher
+                // confirme su ausencia; no se abre ninguna superficie HUB.
+                removePendingOffer(shownOffer.id)
+                HubTrace.mark(
+                    "HUB_ADMISSION_ABORTED",
+                    shownOffer.id,
+                    "reason" to "source_signal_or_offer_persistence_failed"
+                )
+                return@launch
+            }
             try {
                 val tripRecord = calculated.copy(
                     id = persisted?.id ?: 0L,
