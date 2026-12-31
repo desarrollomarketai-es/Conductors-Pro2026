@@ -138,12 +138,12 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                             } else {
                                                 "class=" + className + "|path=" + structuralPath
                                             }
-                                            if (anchor == expectedAnchor) signalNodeFound = true
-                                            if (stableExpectedAnchor.isNotBlank() &&
-                                                anchor.substringBefore("|path=") == stableExpectedAnchor
-                                            ) {
-                                                stableAnchorCandidateFound = true
-                                            }
+                                            val anchorMatch = com.example.hub.detector.SourceAnchorMatcher.match(
+                                                expectedAnchor = expectedAnchor,
+                                                candidateAnchor = anchor
+                                            )
+                                            if (anchorMatch.exact) signalNodeFound = true
+                                            if (anchorMatch.stable) stableAnchorCandidateFound = true
                                         }
 
                                         for (index in 0 until node.childCount) {
