@@ -61,17 +61,9 @@ class TripOfferAccessibilityService : AccessibilityService() {
 
     private val uberOfferWatcher = object : Runnable {
         override fun run() {
-            if (!LiveOfferAssistant.isOverlayShowing()) {
-                HubTrace.mark(
-                    "WATCHER_STOP",
-                    rejectionDetector.activeRef(HubPlatform.UBER),
-                    "reason" to "hud_hidden",
-                    "engineOffer" to com.example.hub.engine.HubEngine.getInstance(applicationContext)
-                        .currentOffer.value?.id
-                )
-                isOfferWatcherRunning = false
-                return
-            }
+            // La presencia de la señal fuente se vigila independientemente
+            // de que el conductor haya cerrado el HUB. Cerrar nuestra UI no
+            // significa que Uber haya retirado la oferta.
             try {
                 val captureTs = System.currentTimeMillis()
                 val captureUptimeMs = android.os.SystemClock.uptimeMillis()
@@ -168,17 +160,15 @@ class TripOfferAccessibilityService : AccessibilityService() {
     }
 
     internal fun onOfferDismissedFromHub(offerRef: String? = null) {
-        watcherHandler.removeCallbacks(uberOfferWatcher)
-        isOfferWatcherRunning = false
-        if (offerRef == null) {
-            rejectionDetector.reset()
-        } else {
-            HubPlatform.values().forEach { p ->
-                if (rejectionDetector.activeRef(p) == offerRef) {
-                    rejectionDetector.reset(p)
-                }
-            }
-        }
+        // El cierre/rechazo desde nuestro HUB solo afecta la presentación.
+        // Se conserva el watcher y la identidad de la señal hasta recibir
+        // evidencia fiable de que la app conductora la retiró.
+        HubTrace.mark(
+            "SOURCE_PRESENCE_KEEP_AFTER_HUB_DISMISS",
+            offerRef ?: rejectionDetector.activeRef(HubPlatform.UBER),
+            "watcherRunning" to isOfferWatcherRunning,
+            "overlayVisible" to LiveOfferAssistant.isOverlayShowing()
+        )
     }
 
     internal fun onOfferAcceptedFromHub(platformName: String, offerRef: String? = null) {
