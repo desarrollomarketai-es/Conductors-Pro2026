@@ -731,6 +731,10 @@ class TripOfferAccessibilityService : AccessibilityService() {
             ConcurrentHashMap.newKeySet<String>()
         }
         activeSignals.add(sourceSignalId)
+        while (activeSignals.size > 64) {
+            val iterator = activeSignals.iterator()
+            if (iterator.hasNext()) activeSignals.remove(iterator.next()) else break
+        }
 
         if (extractedText.length < 8) {
             return
@@ -1006,7 +1010,12 @@ class TripOfferAccessibilityService : AccessibilityService() {
                                 val viewId = try { node.viewIdResourceName.orEmpty() } catch (_: Throwable) { "" }
                                 val className = node.className?.toString().orEmpty()
                                 val structuralPath = path.takeLast(8).joinToString(".")
-                                anchor = "view=$viewId|class=$className|bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}|path=$structuralPath"
+                                val structuralAnchor = if (viewId.isNotBlank()) {
+                                    "view=$viewId|class=$className|bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}"
+                                } else {
+                                    "class=$className|bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}|path=$structuralPath"
+                                }
+                                anchor = structuralAnchor
                             }
                         }
 
