@@ -10,6 +10,7 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.DailyShiftSummary
@@ -467,17 +468,60 @@ interface ProcessedOfferDao {
 
 @Dao
 interface SourceSignalDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(signal: SourceSignalEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfMissing(signal: SourceSignalEntity): Long
+
+    @Query("UPDATE source_signal_presence SET offerId = :offerId, active = 1, updatedAt = :observedAt WHERE platform = :platform AND sourceSignalId = :sourceSignalId AND updatedAt <= :observedAt")
+    suspend fun reactivateIfNotNewer(
+        platform: String,
+        sourceSignalId: String,
+        offerId: String,
+        observedAt: Long
+    ): Int
+
+    @Transaction
+    suspend fun upsertActive(signal: SourceSignalEntity) {
+        insertIfMissing(signal)
+        reactivateIfNotNewer(
+            signal.platform,
+            signal.sourceSignalId,
+            signal.offerId,
+            signal.updatedAt
+        )
+    }
 
     @Query("SELECT * FROM source_signal_presence WHERE active = 1")
     suspend fun getActiveSignals(): List<SourceSignalEntity>
 
-    @Query("UPDATE source_signal_presence SET active = 0, updatedAt = :updatedAt WHERE platform = :platform AND sourceSignalId = :sourceSignalId AND active = 1 AND updatedAt <= :updatedAt")
-    suspend fun markInactive(platform: String, sourceSignalId: String, updatedAt: Long): Int
-
     @Query("SELECT * FROM source_signal_presence WHERE platform = :platform AND sourceSignalId = :sourceSignalId LIMIT 1")
     suspend fun find(platform: String, sourceSignalId: String): SourceSignalEntity?
+
+    @Query("UPDATE source_signal_presence SET active = 0, updatedAt = :observedAt WHERE platform = :platform AND sourceSignalId = :sourceSignalId AND updatedAt <= :observedAt")
+    suspend fun updateInactive(
+        platform: String,
+        sourceSignalId: String,
+        observedAt: Long
+    ): Int
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertInactive(signal: SourceSignalEntity): Long
+
+    @Transaction
+    suspend fun markInactive(platform: String, sourceSignalId: String, observedAt: Long): Int {
+        val existing = find(platform, sourceSignalId)
+        if (existing == null) {
+            return if (insertInactive(
+                SourceSignalEntity(
+                    platform = platform,
+                    sourceSignalId = sourceSignalId,
+                    offerId = "",
+                    active = false,
+                    updatedAt = observedAt
+                )
+            ) != -1L) 1 else 0
+        }
+        return updateInactive(platform, sourceSignalId, observedAt)
+    }
 }
 
 @Dao
