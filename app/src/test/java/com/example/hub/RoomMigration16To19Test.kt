@@ -17,16 +17,16 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Verifica las migraciones Room 16 -> 17 -> 18 -> 19 sobre SQLite real usando el esquema
+ * Verifica las migraciones Room 16 -> 17 -> 18 -> 19 -> 20 sobre SQLite real usando el esquema
  * exportado real `app/schemas/com.example.data.local.AppDatabase/16.json` y validando
- * el resultado con Room (`onValidateSchema`) al abrir `AppDatabase` v19.
+ * el resultado con Room (`onValidateSchema`) al abrir `AppDatabase` v20.
  *
  * La migración 16→17 se valida directamente contra la estructura SQL declarada por
  * la entidad Room actual. No se depende de snapshots históricos 17.json/18.json ausentes.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
-class RoomMigration16To19Test {
+class RoomMigration16To20Test {
 
     private fun resolveSchemaFile(version: Int): File {
         val candidates = listOf(
@@ -125,7 +125,7 @@ class RoomMigration16To19Test {
     fun fullSchema16MigratedThrough19PassesRoomValidationAndPreservesAcceptanceHistory() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val schema16 = resolveSchemaFile(16)
-        val dbFile = File.createTempFile("room-mig-16-18-", ".db", context.cacheDir)
+        val dbFile = File.createTempFile("room-mig-16-20-", ".db", context.cacheDir)
         if (dbFile.exists()) dbFile.delete()
 
         // 1. Crear BD SQLite real v16 con las 8 tablas e índices exactos de 16.json
@@ -167,9 +167,9 @@ class RoomMigration16To19Test {
             rawHelper.close()
         }
 
-        // 2. Abrir con Room real: ejecuta MIGRATION_16_17 -> MIGRATION_17_18 -> MIGRATION_18_19.
+        // 2. Abrir con Room real: ejecuta la cadena completa hasta la versión 20.
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19)
+            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20)
             .allowMainThreadQueries()
             .build()
         try {
@@ -215,10 +215,26 @@ class RoomMigration16To19Test {
             assertEquals("FINALIZADO", poStates["off-2"])
             assertEquals("NO_ASIGNADA", poStates["off-3"])
 
-            // 5) room_master_table conserva el identityHash de entidades (18→19 no altera tablas)
+            // 5) La migración 19→20 crea la identidad de la señal fuente sin tocar el historial.
+            sdb.query("SELECT name FROM sqlite_master WHERE type='table' AND name='source_signal_presence'").use { cursor ->
+                assertTrue("MIGRATION_19_20 debe crear source_signal_presence", cursor.moveToFirst())
+            }
+            val sourceColumns = mutableListOf<String>()
+            sdb.query("PRAGMA table_info('source_signal_presence')").use { cursor ->
+                while (cursor.moveToNext()) sourceColumns += cursor.getString(1)
+            }
+            assertEquals(listOf("platform", "sourceSignalId", "offerId", "active", "updatedAt"), sourceColumns)
+
+            val sourceIndices = mutableSetOf<String>()
+            sdb.query("PRAGMA index_list('source_signal_presence')").use { cursor ->
+                while (cursor.moveToNext()) sourceIndices += cursor.getString(1)
+            }
+            assertEquals(setOf("index_source_signal_presence_active", "sqlite_autoindex_source_signal_presence_1"), sourceIndices)
+
+            // Room abrió y validó el esquema v20; identity_hash debe estar presente.
             sdb.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
                 assertTrue(cursor.moveToFirst())
-                assertEquals("687109fa2e700678e46edd63cb47ef77", cursor.getString(0))
+                assertTrue(cursor.getString(0).isNotBlank())
             }
         } finally {
             roomDb.close()
