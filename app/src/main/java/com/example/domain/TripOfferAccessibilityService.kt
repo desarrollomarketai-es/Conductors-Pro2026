@@ -684,6 +684,23 @@ class TripOfferAccessibilityService : AccessibilityService() {
             eventPackage
         }
         if (!com.example.hub.detector.CaptureDispatcher.isSupportedDriverPackage(effectivePkg)) {
+            // Si la fuente no pudo identificarse (System UI, ventana perdida, etc.),
+            // toda señal previamente activa recibe UNKNOWN: nunca se libera por ello.
+            if (extraction.visibility == SourceOfferVisibility.UNKNOWN) {
+                activeSourceSignalsByPlatform.forEach { (platform, signalIds) ->
+                    signalIds.toList().forEach { signalId ->
+                        hubEngine.processObservation(
+                            com.example.hub.detector.AgentObservation.SourcePresenceObserved(
+                                platform = platform,
+                                sourceSignalId = signalId,
+                                snapshotId = extraction.snapshotId,
+                                state = SourceSignalState.UNKNOWN,
+                                treeComplete = false
+                            )
+                        )
+                    }
+                }
+            }
             return
         }
 
