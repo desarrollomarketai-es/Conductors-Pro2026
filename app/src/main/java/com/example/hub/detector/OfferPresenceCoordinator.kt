@@ -121,6 +121,15 @@ class OfferPresenceCoordinator(
     }
 
     /**
+     * An inconclusive source read interrupts the consecutive-absence sequence.
+     * It never releases the active offer and never counts as absence.
+     */
+    @Synchronized
+    fun observeUnknown(platform: HubPlatform) {
+        active[platform]?.absentObservations = 0
+    }
+
+    /**
      * HUB close/dismiss is not source-app disappearance. Preserve the active
      * source instance and its identity until explicit absence is observed.
      */
