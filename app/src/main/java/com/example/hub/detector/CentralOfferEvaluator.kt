@@ -244,7 +244,7 @@ class CentralOfferEvaluator(
         return aliases[platform]?.get(id) ?: id
     }
 
-    /** True while at least one live offer instance was admitted from Accessibility. */
+    /** True while Accessibility has a live detected offer signal, parsed or not. */
     @Synchronized
     fun hasActiveAccessibilitySignal(platform: HubPlatform): Boolean =
         active[platform]?.values?.any { it.captureMethod == CaptureMethod.ACCESSIBILITY } == true
