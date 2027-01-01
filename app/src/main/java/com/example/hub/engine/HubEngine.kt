@@ -473,7 +473,8 @@ class HubEngine private constructor(context: Context) {
                 signature = presenceSignature,
                 state = SourceSignalState.VISIBLE,
                 snapshotId = sourceSnapshotId,
-                treeComplete = obs.sourceTreeComplete
+                treeComplete = obs.sourceTreeComplete,
+                captureMethod = obs.captureMethod
             )
         )
         if (admission != CentralOfferDecision.ADMIT_NEW_INSTANCE) {
