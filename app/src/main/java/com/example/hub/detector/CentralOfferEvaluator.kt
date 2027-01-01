@@ -58,7 +58,21 @@ class CentralOfferEvaluator(
             return CentralOfferDecision.INVALID_IDENTITY
         }
         val platformSignals = active.getOrPut(observation.platform) { linkedMapOf() }
-        val current = platformSignals[id]
+        var current = platformSignals[id]
+        if (current == null && observation.state == SourceSignalState.VISIBLE) {
+            // Un mismo nodo fuente puede cambiar de path cuando Android reordena
+            // hijos. Si paquete, ventana y ancla estable coinciden, sigue siendo
+            // la misma instancia visible y no debe abrirse una segunda oferta.
+            val structuralMatches = platformSignals.entries.filter { (activeId, _) ->
+                SourceAnchorMatcher.matchSignalIds(activeId, id).stable
+            }
+            if (structuralMatches.size == 1) {
+                current = structuralMatches.single().value
+            } else if (structuralMatches.size > 1) {
+                // Identidad ambigua: fail closed antes que apilar otra ventana.
+                return CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
+            }
+        }
 
         return when (observation.state) {
             SourceSignalState.UNKNOWN -> {
