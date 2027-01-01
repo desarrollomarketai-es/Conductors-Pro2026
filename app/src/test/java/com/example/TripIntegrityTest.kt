@@ -194,7 +194,11 @@ class TripIntegrityTest {
             state = "DETECTADA",
             offerState = "DETECTADA"
         )
-        assertEquals(400L, TripIntegrity.rejected(rejectedOffer, now = 400L).stateUpdatedAt)
+        val notAssigned = TripIntegrity.rejected(rejectedOffer, now = 400L)
+        assertEquals(400L, notAssigned.stateUpdatedAt)
+        assertEquals("NO_ASIGNADA", notAssigned.state)
+        assertEquals("NO_ASIGNADA", notAssigned.offerState)
+        assertEquals(400L, notAssigned.notAssignedAt)
 
         assertEquals(
             500L,
