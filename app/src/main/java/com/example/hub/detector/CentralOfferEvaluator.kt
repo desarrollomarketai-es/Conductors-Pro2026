@@ -37,7 +37,8 @@ data class CentralOfferPresence(
     val sourceSignalId: String,
     val signature: OfferPresenceSignature?,
     val consecutiveAbsentSnapshots: Int,
-    val lastSnapshotId: String
+    val lastSnapshotId: String,
+    val captureMethod: CaptureMethod?
 )
 
 class CentralOfferEvaluator(
@@ -47,7 +48,7 @@ class CentralOfferEvaluator(
 
     private data class ActiveSignal(
         var signature: OfferPresenceSignature?,
-        val captureMethod: CaptureMethod?,
+        var captureMethod: CaptureMethod?,
         var absentSnapshots: Int = 0,
         var lastSnapshotId: String = ""
     )
@@ -143,6 +144,9 @@ class CentralOfferEvaluator(
                     CentralOfferDecision.ADMIT_NEW_INSTANCE
                 } else {
                     current.signature = signature ?: current.signature
+                    if (observation.captureMethod == CaptureMethod.ACCESSIBILITY || current.captureMethod == null) {
+                        current.captureMethod = observation.captureMethod
+                    }
                     current.absentSnapshots = 0
                     current.lastSnapshotId = observation.snapshotId
                     CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
@@ -174,9 +178,15 @@ class CentralOfferEvaluator(
                 sourceSignalId = id,
                 signature = signal.signature,
                 consecutiveAbsentSnapshots = signal.absentSnapshots,
-                lastSnapshotId = signal.lastSnapshotId
+                lastSnapshotId = signal.lastSnapshotId,
+                captureMethod = signal.captureMethod
             )
         }.orEmpty()
+
+    /** True while at least one live offer instance was admitted from Accessibility. */
+    @Synchronized
+    fun hasActiveAccessibilitySignal(platform: HubPlatform): Boolean =
+        active[platform]?.values?.any { it.captureMethod == CaptureMethod.ACCESSIBILITY } == true
 
     @Synchronized
     fun clear() { active.clear() }
