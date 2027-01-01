@@ -423,7 +423,8 @@ class HubEngine private constructor(context: Context) {
      * Puerta de admisión única para todas las fuentes (Accessibility/OCR/agentes).
      * La validación + deduplicación + alta en cola se ejecutan en una sección
      * serializada: dos fuentes simultáneas no pueden admitir la misma oferta.
-     * La UI solo se solicita después de que esta admisión devuelve una oferta.
+     * Esta capa persiste y publica pendientes; FloatingHubService es el único
+     * consumidor que presenta filas durables en la superficie visual.
      */
     @Synchronized
     private fun handleOfferObserved(obs: AgentObservation.OfferObserved): HubOffer? {
