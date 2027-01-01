@@ -234,8 +234,10 @@ class CentralOfferEvaluatorTest {
         assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a11y-visible", id = "accessibility-slot", method = CaptureMethod.ACCESSIBILITY)))
         assertTrue(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
-        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
             evaluator.evaluate(observation(SourceSignalState.ABSENT, "a11y-absent-1", id = "accessibility-slot")))
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "a11y-absent-2", id = "accessibility-slot")))
         assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
     }
 
@@ -263,6 +265,61 @@ class CentralOfferEvaluatorTest {
                 "pkg=com.ubercab.driver|window=7|view=offer|path=0"
             )
         )
+    }
+
+
+    @Test fun accessibilityPresenceAloneBlocksOcrUntilItIsGone() {
+        val presenceOnly = observation(
+            SourceSignalState.VISIBLE,
+            "a11y-presence",
+            id = "accessibility-slot",
+            method = CaptureMethod.ACCESSIBILITY
+        ).copy(offerAdmitted = false)
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE, evaluator.evaluate(presenceOnly))
+        assertTrue(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
+
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(
+                SourceSignalState.VISIBLE,
+                "ocr-in-flight",
+                id = "ocr|uber|primary",
+                method = CaptureMethod.OCR
+            )))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(
+                SourceSignalState.VISIBLE,
+                "a11y-parsed",
+                id = "accessibility-slot",
+                method = CaptureMethod.ACCESSIBILITY
+            )))
+    }
+
+    @Test fun accessibilityPresenceAliasesAnAlreadyAdmittedOcrSignal() {
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(
+                SourceSignalState.VISIBLE,
+                "ocr-offer",
+                id = "ocr|uber|primary",
+                method = CaptureMethod.OCR
+            )))
+        val presenceOnly = observation(
+            SourceSignalState.VISIBLE,
+            "a11y-presence",
+            id = "accessibility-slot",
+            method = CaptureMethod.ACCESSIBILITY
+        ).copy(value = null, offerAdmitted = false)
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE, evaluator.evaluate(presenceOnly))
+        assertTrue(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
+        assertEquals("ocr|uber|primary",
+            evaluator.canonicalSignalId(HubPlatform.UBER, "accessibility-slot"))
+
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "a11y-absent-1", id = "accessibility-slot")))
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "a11y-absent-2", id = "accessibility-slot")))
+        assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
     }
 
 }
