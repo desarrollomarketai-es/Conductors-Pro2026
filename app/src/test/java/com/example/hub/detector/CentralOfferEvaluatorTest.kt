@@ -309,7 +309,7 @@ class CentralOfferEvaluatorTest {
             "a11y-presence",
             id = "accessibility-slot",
             method = CaptureMethod.ACCESSIBILITY
-        ).copy(value = null, offerAdmitted = false)
+        ).copy(signature = null, offerAdmitted = false)
         assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE, evaluator.evaluate(presenceOnly))
         assertTrue(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
         assertEquals("ocr|uber|primary",
