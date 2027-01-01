@@ -220,7 +220,7 @@ class StageAMapIntegrationTest {
             timestamp = monthStart + dayMs, state = "FINALIZADO"
         )
         val uber60DaysAgo = TripRecord(id = 13L, platform = "Uber", timestamp = now - 60 * dayMs, state = "FINALIZADO")
-        val trips = listOf(uberToday, didiToday, uber15DaysAgo, uber60DaysAgo)
+        val trips = listOf(uberToday, didiToday, uberEarlierThisMonth, uber60DaysAgo)
 
         val allPoints = listOf(
             TripRoutePoint(tripId = 10L, lat = -34.60, lng = -58.38, recordedAt = 1L),
