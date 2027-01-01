@@ -243,7 +243,9 @@ class HubEngine private constructor(context: Context) {
                 signature = obs.signature,
                 state = obs.state,
                 snapshotId = obs.snapshotId,
-                treeComplete = obs.treeComplete
+                treeComplete = obs.treeComplete,
+                captureMethod = obs.captureMethod,
+                offerAdmitted = false
             )
         )
         HubTrace.mark(
