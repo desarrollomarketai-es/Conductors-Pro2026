@@ -58,25 +58,29 @@ class CentralOfferEvaluator(
             return CentralOfferDecision.INVALID_IDENTITY
         }
         val platformSignals = active.getOrPut(observation.platform) { linkedMapOf() }
+        var canonicalId = id
         var current = platformSignals[id]
-        if (current == null && observation.state == SourceSignalState.VISIBLE) {
-            // Un mismo nodo fuente puede cambiar de path cuando Android reordena
-            // hijos. Si paquete, ventana y ancla estable coinciden, sigue siendo
-            // la misma instancia visible y no debe abrirse una segunda oferta.
+
+        // Resolver el cambio de path para TODOS los estados, no solo VISIBLE.
+        // De lo contrario, ABSENT con el path nuevo no incrementaría la ausencia
+        // de la instancia original y dejaría una identidad activa huérfana.
+        if (current == null) {
             val structuralMatches = platformSignals.entries.filter { (activeId, _) ->
                 SourceAnchorMatcher.matchSignalIds(activeId, id).stable
             }
             if (structuralMatches.size == 1) {
+                canonicalId = structuralMatches.single().key
                 current = structuralMatches.single().value
             } else if (structuralMatches.size > 1) {
-                // Identidad ambigua: fail closed antes que apilar otra ventana.
-                return CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
+                return when (observation.state) {
+                    SourceSignalState.VISIBLE -> CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
+                    SourceSignalState.ABSENT, SourceSignalState.UNKNOWN -> CentralOfferDecision.IGNORE_UNKNOWN
+                }
             }
         }
 
         return when (observation.state) {
             SourceSignalState.UNKNOWN -> {
-                // Una lectura incompleta no es ausencia y rompe la secuencia.
                 current?.apply {
                     absentSnapshots = 0
                     lastSnapshotId = observation.snapshotId
@@ -84,7 +88,6 @@ class CentralOfferEvaluator(
                 CentralOfferDecision.IGNORE_UNKNOWN
             }
             SourceSignalState.ABSENT -> {
-                // ABSENT solo es válido con evidencia estructural completa.
                 if (!observation.treeComplete) {
                     current?.apply {
                         absentSnapshots = 0
@@ -94,14 +97,12 @@ class CentralOfferEvaluator(
                 } else if (current == null) {
                     CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE
                 } else if (current.lastSnapshotId == observation.snapshotId) {
-                    // Reprocesar el mismo snapshot/evento no constituye una
-                    // segunda observación independiente de ausencia.
                     CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
                 } else {
                     current.lastSnapshotId = observation.snapshotId
                     current.absentSnapshots++
                     if (current.absentSnapshots >= requiredAbsentSnapshots) {
-                        platformSignals.remove(id)
+                        platformSignals.remove(canonicalId)
                         if (platformSignals.isEmpty()) active.remove(observation.platform)
                         CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE
                     } else {
@@ -125,8 +126,6 @@ class CentralOfferEvaluator(
                     platformSignals[id] = ActiveSignal(signature, lastSnapshotId = observation.snapshotId)
                     CentralOfferDecision.ADMIT_NEW_INSTANCE
                 } else {
-                    // La misma identidad estructural sigue visible. La firma
-                    // comercial es solo metadato opcional y jamás decide admisión.
                     current.signature = signature ?: current.signature
                     current.absentSnapshots = 0
                     current.lastSnapshotId = observation.snapshotId
