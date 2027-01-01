@@ -15,7 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Prueba instrumentada de la sincronización transaccional del rechazo.
+ * Prueba instrumentada de la persistencia transaccional del resultado NO_ASIGNADO.
  *
  * Requiere un dispositivo/emulador: se compila en JVM pero no se ejecuta en la
  * suite JVM. Queda preparada para la validación real en teléfono.
@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 class TripRejectionPersistenceTest {
 
     @Test
-    fun rejectionUpdatesExistingTripAndProcessedOffer() = runBlocking {
+    fun rejectedOfferIsPersistedAsNotAssignedAndProcessedOfferMatches() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .allowMainThreadQueries()
@@ -53,17 +53,17 @@ class TripRejectionPersistenceTest {
             val row = db.tripDao().getTripByOfferId("offer-1")
             assertNotNull(row)
             assertEquals(id, row!!.id)
-            assertEquals("RECHAZADA", row.state)
-            assertEquals("RECHAZADA", row.offerState)
+            assertEquals("NO_ASIGNADA", row.state)
+            assertEquals("NO_ASIGNADA", row.offerState)
             assertEquals(4500.0, row.grossFare, 0.0)
 
             val processedState = db.openHelper.readableDatabase.query(
                 "SELECT state FROM processed_offers WHERE offerId = ?",
                 arrayOf("offer-1")
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-            assertEquals("RECHAZADA", processedState)
+            assertEquals("NO_ASIGNADA", processedState)
 
-            // Un viaje aceptado no puede rechazarse por un evento tardío.
+            // Un viaje aceptado no puede pasar a NO_ASIGNADO por un evento tardío.
             val accepted = detected.copy(
                 id = 0L,
                 offerId = "offer-2",
