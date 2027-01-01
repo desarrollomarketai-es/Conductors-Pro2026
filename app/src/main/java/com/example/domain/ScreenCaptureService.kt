@@ -44,7 +44,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 open class ScreenCaptureService : Service() {
 
@@ -65,6 +67,8 @@ open class ScreenCaptureService : Service() {
     private val recognizer by recognizerLazy
 
     private val isAnalyzing = AtomicBoolean(false)
+    private val ocrSnapshotCounter = AtomicLong(0L)
+    private val activeOcrSignalIds = ConcurrentHashMap<com.example.hub.model.HubPlatform, String>()
     private var lastExtractedTextHash = 0
     private var lastProcessTimestamp = 0L
 
@@ -130,6 +134,15 @@ open class ScreenCaptureService : Service() {
 
         _lastError.value = null
         _isRunning.value = true
+        serviceScope.launch {
+            runCatching {
+                com.example.hub.engine.HubEngine.getInstance(applicationContext).activeSourceSignalIds()
+            }.getOrDefault(emptyMap()).forEach { (platform, signalIds) ->
+                signalIds.filter { it.startsWith("ocr|") }.forEach { signalId ->
+                    activeOcrSignalIds[platform] = signalId
+                }
+            }
+        }
         openWorkSession()
         return START_NOT_STICKY
     }
@@ -343,15 +356,13 @@ open class ScreenCaptureService : Service() {
         // PROTECTION AGAINST NON-DRIVER APPS (WhatsApp, Telegram, Photos, etc.)
         // Only skip capture if AccessibilityService explicitly reports a blocked third-party app in foreground
         val fgPkg = TripOfferAccessibilityService.currentForegroundPackage
-        if (fgPkg.isNotBlank() && AppFilterGuard.isBlockedPackage(fgPkg)) {
-            return
-        }
+        if (!TripOfferAccessibilityService.isDriverAppInForeground()) return
+        val platform = com.example.hub.detector.CaptureDispatcher.platformForPackage(fgPkg) ?: return
 
-        // Accessibility is the primary detector. Once it has admitted an offer
-        // for this platform, do not spend cycles running OCR over the same live
-        // offer. OCR remains a fallback when Accessibility has not detected one.
-        if (fgPkg.isNotBlank() &&
-            TripOfferAccessibilityService.hasActiveAccessibilityOfferForPackage(fgPkg)
+        // Accessibility is primary. The central evaluator, not a local detector
+        // cache, decides whether a live Accessibility signal already owns this offer.
+        if (com.example.hub.engine.HubEngine.getInstance(applicationContext)
+                .hasActiveAccessibilityOffer(platform)
         ) {
             return
         }
@@ -415,23 +426,50 @@ open class ScreenCaptureService : Service() {
                 .addOnSuccessListener { visionText ->
                     val text = visionText.text.trim()
                     bitmap.recycle()
+                    val sourcePackage = TripOfferAccessibilityService.currentForegroundPackage
+                    val sourcePlatform = com.example.hub.detector.CaptureDispatcher.platformForPackage(sourcePackage)
+                    if (sourcePlatform == null) {
+                        isAnalyzing.set(false)
+                        return@addOnSuccessListener
+                    }
+                    val engine = com.example.hub.engine.HubEngine.getInstance(applicationContext)
 
-                    if (text.length >= 8) {
+                    if (text.length < 8) {
+                        activeOcrSignalIds[sourcePlatform]?.let { signalId ->
+                            publishOcrPresence(engine, sourcePlatform, signalId,
+                                com.example.hub.detector.SourceSignalState.UNKNOWN, treeComplete = false)
+                        }
+                        isAnalyzing.set(false)
+                        return@addOnSuccessListener
+                    }
+
+                    {
                         // Los resúmenes de ganancias/saldo nunca son pantallas de
                         // finalización ni ofertas; aplicar la misma puerta que Accesibilidad.
                         if (AppFilterGuard.isEarningsOrWalletScreen(text)) {
+                            activeOcrSignalIds[sourcePlatform]?.let { signalId ->
+                                publishOcrPresence(engine, sourcePlatform, signalId,
+                                    com.example.hub.detector.SourceSignalState.UNKNOWN, treeComplete = false)
+                            }
                             isAnalyzing.set(false)
                             return@addOnSuccessListener
                         }
                         // 1. REJECT WhatsApp, Telegram, photos, gallery or camera signals (sin cerrar un HUD ya abierto)
                         if (AppFilterGuard.containsBlockedChatOrMediaSignals(text)) {
+                            activeOcrSignalIds[sourcePlatform]?.let { signalId ->
+                                publishOcrPresence(engine, sourcePlatform, signalId,
+                                    com.example.hub.detector.SourceSignalState.UNKNOWN, treeComplete = false)
+                            }
                             isAnalyzing.set(false)
                             return@addOnSuccessListener
                         }
 
                         // 2. Si NO es una oferta entrante auténtica, comprobar si corresponde a pantalla de fin de viaje
-                        if (!AppFilterGuard.hasAuthenticDriverOfferBrand(text, "screen_capture_ocr")) {
-                            val engine = com.example.hub.engine.HubEngine.getInstance(applicationContext)
+                        if (!AppFilterGuard.hasAuthenticDriverOfferBrand(text, sourcePackage)) {
+                            activeOcrSignalIds[sourcePlatform]?.let { signalId ->
+                                publishOcrPresence(engine, sourcePlatform, signalId,
+                                    com.example.hub.detector.SourceSignalState.ABSENT, treeComplete = true)
+                            }
                             val activePlatforms = engine.activeTrips.value.map { it.platform }.toSet()
                             val currentConfig = com.example.data.local.PreferencesManager
                                 .getInstance(applicationContext)
@@ -465,19 +503,30 @@ open class ScreenCaptureService : Service() {
 
                         val textHash = com.example.hub.detector.OfferTextNormalizer.stableScreenHash(text)
                         val now = System.currentTimeMillis()
-                        // Throttle duplicates within 4s ignorando contadores regresivos
-                        if (textHash != lastExtractedTextHash || (now - lastProcessTimestamp) > 4000) {
+                        val signalId = activeOcrSignalIds[sourcePlatform]
+                            ?: "ocr|pkg=$sourcePackage|platform=\${sourcePlatform.name}|slot=primary-offer"
+                        val snapshotId = "ocr-\${android.os.SystemClock.uptimeMillis()}-\${ocrSnapshotCounter.incrementAndGet()}"
+                        // El OCR tiene identidad de instancia y snapshots propios:
+                        // no depende de hashes ni de una ventana temporal para deduplicar.
+                        if (textHash != lastExtractedTextHash || (now - lastProcessTimestamp) > 3500L) {
                             lastExtractedTextHash = textHash
                             lastProcessTimestamp = now
-
                             val obs = com.example.hub.detector.CaptureDispatcher.dispatch(
                                 rawText = text,
-                                sourcePackage = "screen_capture_ocr",
-                                captureMethod = com.example.hub.model.CaptureMethod.OCR
+                                sourcePackage = sourcePackage,
+                                captureMethod = com.example.hub.model.CaptureMethod.OCR,
+                                sourceSignalId = signalId,
+                                sourceSnapshotId = snapshotId,
+                                sourceTreeComplete = true
                             )
                             if (obs != null) {
-                                com.example.hub.engine.HubEngine.getInstance(applicationContext)
-                                    .processObservation(obs)
+                                activeOcrSignalIds[sourcePlatform] = signalId
+                                engine.processObservation(obs)
+                            } else {
+                                activeOcrSignalIds[sourcePlatform]?.let { activeId ->
+                                    publishOcrPresence(engine, sourcePlatform, activeId,
+                                        com.example.hub.detector.SourceSignalState.UNKNOWN, treeComplete = false)
+                                }
                             }
                         }
                     }
