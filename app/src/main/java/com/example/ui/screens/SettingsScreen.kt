@@ -4046,20 +4046,12 @@ fun SettingsScreen(viewModel: AppViewModel) {
                                         ),
                                         platform = "UBER"
                                     )
-                                    com.example.domain.LiveOfferAssistant.showFloatingOverlay(
+                                    com.example.domain.FloatingHubService.ensureStarted(context)
+                                    com.example.domain.UnifiedFloatingHubController.showOffer(
                                         context = context,
                                         trip = testTrip,
-                                        config = currentConfig.copy(
-                                            autoDismissSeconds = secs,
-                                            compactOverlayMode = compactOverlayMode,
-                                            hudNightModeEnabled = hudNightModeEnabled,
-                                            floatingBubbleMode = floatingBubbleMode,
-                                            showActiveTripPill = showActiveTripPill,
-                                            autoDismissUnprofitable = autoDismissUnprofitable,
-                                            recommendationCriteria = recommendationCriteria,
-                                            wayHomeFilterEnabled = wayHomeFilterEnabled
-                                        ),
-                                        durationSeconds = secs
+                                        durationSeconds = secs,
+                                        testPreview = true
                                     )
                                     Toast.makeText(context, "Mostrando HUD de prueba por ${secs}s", Toast.LENGTH_SHORT).show()
                                 } else {
