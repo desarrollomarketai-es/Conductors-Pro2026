@@ -500,32 +500,26 @@ open class ScreenCaptureService : Service() {
                             return@addOnSuccessListener
                         }
 
-                        val textHash = com.example.hub.detector.OfferTextNormalizer.stableScreenHash(text)
-                        val now = System.currentTimeMillis()
                         val signalId = activeOcrSignalIds[sourcePlatform]
                             ?: "ocr|pkg=$sourcePackage|platform=${sourcePlatform.name}|slot=primary-offer"
                         val snapshotId = "ocr-${android.os.SystemClock.uptimeMillis()}-${ocrSnapshotCounter.incrementAndGet()}"
-                        // El OCR tiene identidad de instancia y snapshots propios:
-                        // no depende de hashes ni de una ventana temporal para deduplicar.
-                        if (textHash != lastExtractedTextHash || (now - lastProcessTimestamp) > 3500L) {
-                            lastExtractedTextHash = textHash
-                            lastProcessTimestamp = now
-                            val obs = com.example.hub.detector.CaptureDispatcher.dispatch(
-                                rawText = text,
-                                sourcePackage = sourcePackage,
-                                captureMethod = com.example.hub.model.CaptureMethod.OCR,
-                                sourceSignalId = signalId,
-                                sourceSnapshotId = snapshotId,
-                                sourceTreeComplete = true
-                            )
-                            if (obs != null) {
-                                activeOcrSignalIds[sourcePlatform] = signalId
-                                engine.processObservation(obs)
-                            } else {
-                                activeOcrSignalIds[sourcePlatform]?.let { activeId ->
-                                    publishOcrPresence(engine, sourcePlatform, activeId,
-                                        com.example.hub.detector.SourceSignalState.UNKNOWN, treeComplete = false)
-                                }
+                        // Cada frame OCR completo actualiza la misma instancia. La
+                        // Central suprime repeticiones; no se usa hash ni ventana temporal.
+                        val obs = com.example.hub.detector.CaptureDispatcher.dispatch(
+                            rawText = text,
+                            sourcePackage = sourcePackage,
+                            captureMethod = com.example.hub.model.CaptureMethod.OCR,
+                            sourceSignalId = signalId,
+                            sourceSnapshotId = snapshotId,
+                            sourceTreeComplete = true
+                        )
+                        if (obs != null) {
+                            activeOcrSignalIds[sourcePlatform] = signalId
+                            engine.processObservation(obs)
+                        } else {
+                            activeOcrSignalIds[sourcePlatform]?.let { activeId ->
+                                publishOcrPresence(engine, sourcePlatform, activeId,
+                                    com.example.hub.detector.SourceSignalState.UNKNOWN, treeComplete = false)
                             }
                         }
                     isAnalyzing.set(false)
