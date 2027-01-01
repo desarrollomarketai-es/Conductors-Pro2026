@@ -3,6 +3,7 @@ package com.example.hub.detector
 import com.example.hub.model.CaptureMethod
 import com.example.hub.model.HubPlatform
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -207,4 +208,33 @@ class CentralOfferEvaluatorTest {
         )
         assertEquals(CentralOfferDecision.INVALID_IDENTITY, evaluator.evaluate(mismatched))
     }
+
+    @Test fun crossSourceAliasAbsenceReleasesTheCanonicalSignal() {
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a11y-visible", id = "accessibility-slot")))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "ocr-visible", id = "ocr|uber|primary", method = CaptureMethod.OCR)))
+        assertTrue(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
+
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "ocr-absent-1", id = "ocr|uber|primary", method = CaptureMethod.OCR)))
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "ocr-absent-2", id = "ocr|uber|primary", method = CaptureMethod.OCR)))
+        assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "new-visible", id = "accessibility-slot")))
+    }
+
+    @Test fun accessibilityTakesOwnershipWhenItConfirmsAnOcrFallbackOffer() {
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "ocr-visible", id = "ocr|uber|primary", method = CaptureMethod.OCR)))
+        assertFalse(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a11y-visible", id = "accessibility-slot", method = CaptureMethod.ACCESSIBILITY)))
+        assertTrue(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "a11y-absent-1", id = "accessibility-slot")))
+        assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
+    }
+
 }
