@@ -175,8 +175,8 @@ class RoomMigration16To20Test {
         try {
             val sdb = roomDb.openHelper.writableDatabase
 
-            // Verificar versión final 19
-            assertEquals(19, sdb.version)
+            // Verificar versión final 20
+            assertEquals(20, sdb.version)
 
             // 1) Tabla trip_incidents creada y validada por Room
             sdb.query("SELECT name FROM sqlite_master WHERE type='table' AND name='trip_incidents'").use { cursor ->
