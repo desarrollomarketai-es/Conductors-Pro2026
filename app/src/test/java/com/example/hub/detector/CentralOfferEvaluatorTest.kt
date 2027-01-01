@@ -109,6 +109,35 @@ class CentralOfferEvaluatorTest {
         assertEquals(firstId, evaluator.activeSignals(HubPlatform.UBER).single().sourceSignalId)
     }
 
+    @Test fun shiftedPathAbsenceReleasesTheOriginalSignalAfterTwoSnapshots() {
+        val firstId = "pkg=com.ubercab.driver|window=7|view=com.uber:id/offer|class=android.widget.FrameLayout|path=0.2.1"
+        val shiftedId = "pkg=com.ubercab.driver|window=7|view=com.uber:id/offer|class=android.widget.FrameLayout|path=0.3.1"
+
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "visible-1", id = firstId)))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "absent-1", id = shiftedId)))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).single().consecutiveAbsentSnapshots)
+        assertEquals(CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "absent-2", id = shiftedId)))
+        assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "visible-new", id = shiftedId)))
+    }
+
+    @Test fun shiftedPathUnknownResetsAbsenceOnOriginalSignal() {
+        val firstId = "pkg=com.ubercab.driver|window=7|view=com.uber:id/offer|class=android.widget.FrameLayout|path=0.2.1"
+        val shiftedId = "pkg=com.ubercab.driver|window=7|view=com.uber:id/offer|class=android.widget.FrameLayout|path=0.3.1"
+
+        evaluator.evaluate(observation(SourceSignalState.VISIBLE, "visible-1", id = firstId))
+        evaluator.evaluate(observation(SourceSignalState.ABSENT, "absent-1", id = shiftedId))
+        assertEquals(CentralOfferDecision.IGNORE_UNKNOWN,
+            evaluator.evaluate(observation(SourceSignalState.UNKNOWN, "unknown", id = shiftedId)))
+        assertEquals(0, evaluator.activeSignals(HubPlatform.UBER).single().consecutiveAbsentSnapshots)
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.ABSENT, "absent-2", id = shiftedId)))
+    }
+
     @Test fun structuralIdentityAdmitsWithoutCommercialSignature() {
         assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", value = null)))
