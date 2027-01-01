@@ -25,8 +25,9 @@ enum class HubPlatform(val displayName: String, val isOperational: Boolean = tru
 }
 
 /**
- * Distinción semántica sin alterar los 8 estados canónicos de [OfferState] en Room v18.
- * Separa aceptación en HUB, espera de asignación, asignación externa confirmada y viaje en curso.
+ * Fases operativas internas. El resultado de asignación que se muestra y registra
+ * al conductor se reduce a ASIGNADO o NO_ASIGNADO; las fases técnicas conservan
+ * la trazabilidad de aceptación, ejecución y finalización.
  */
 enum class AssignmentPhase {
     DETECTED,
@@ -44,8 +45,9 @@ enum class AssignmentPhase {
 /**
  * Ciclo de vida unificado de ofertas y viajes (Etapa 1):
  * - DETECTADA: oferta detectada/mostrada (o pendiente de confirmación manual).
- * - RECHAZADA: oferta rechazada explícitamente con X o desde la app.
- * - EXPIRADA: oferta vencida / desaparecida / no tomada sin rechazo explícito.
+ * - NO_ASIGNADA: resultado único de toda oferta que no terminó asignada,
+ *   incluida la rechazada, cerrada, expirada o no concretada por la plataforma.
+ * Los nombres RECHAZADA y EXPIRADA se conservan solo para leer datos históricos.
  * - ACTIVO: viaje aceptado o asignado en operación.
  * - EN_CURSO: viaje iniciado con pasajero a bordo / trayecto en marcha.
  * - FINALIZADO: único estado que cuenta como viaje realizado e ingreso contabilizado.
@@ -78,8 +80,8 @@ enum class OfferState {
     companion object {
         fun normalizeOrNull(raw: String): OfferState? = when (raw.trim().uppercase(Locale.ROOT)) {
             "DETECTADA", "MOSTRADA", "PENDIENTE_CONFIRMACION" -> DETECTADA
-            "RECHAZADA" -> RECHAZADA
-            "EXPIRADA", "NO_TOMADA", "DESAPARECIDA", "PERDIDA" -> EXPIRADA
+            // Compatibilidad de lectura: los estados históricos se consolidan.
+            "RECHAZADA", "EXPIRADA", "NO_TOMADA", "DESAPARECIDA", "PERDIDA" -> NO_ASIGNADA
             "ACTIVO", "ACTIVA", "ACEPTADA", "ACEPTADO", "ASIGNADA", "ASIGNADO" -> ACTIVO
             "EN_CURSO", "EN_VIAJE" -> EN_CURSO
             "FINALIZADO", "FINALIZADA" -> FINALIZADO
