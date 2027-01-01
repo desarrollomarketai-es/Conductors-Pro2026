@@ -190,6 +190,7 @@ class FloatingHubService : Service() {
         }
 
         fun dismissOffer(context: Context, resetCooldown: Boolean = false) {
+            UnifiedFloatingHubController.attachContext(context.applicationContext)
             UnifiedFloatingHubController.dismissOffer(resetCooldown)
         }
 
