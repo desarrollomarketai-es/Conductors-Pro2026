@@ -220,7 +220,7 @@ class StageAMapIntegrationTest {
         val hasEarlierDayThisMonth = now - monthStart >= dayMs
         val uberEarlierThisMonth = TripRecord(
             id = 12L, platform = "Uber",
-            timestamp = if (hasEarlierDayThisMonth) monthStart + dayMs else monthStart - 1L,
+            timestamp = if (hasEarlierDayThisMonth) monthStart + dayMs else now - 8L * dayMs,
             state = "FINALIZADO"
         )
         val uber60DaysAgo = TripRecord(id = 13L, platform = "Uber", timestamp = now - 60 * dayMs, state = "FINALIZADO")
