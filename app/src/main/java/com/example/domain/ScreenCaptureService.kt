@@ -377,7 +377,7 @@ open class ScreenCaptureService : Service() {
                 image = null
 
                 if (bitmap != null) {
-                    processBitmapWithMlKit(bitmap)
+                    processBitmapWithMlKit(bitmap, fgPkg)
                 } else {
                     isAnalyzing.set(false)
                 }
@@ -419,14 +419,13 @@ open class ScreenCaptureService : Service() {
         }
     }
 
-    private fun processBitmapWithMlKit(bitmap: Bitmap) {
+    private fun processBitmapWithMlKit(bitmap: Bitmap, sourcePackage: String) {
         try {
             val inputImage = InputImage.fromBitmap(bitmap, 0)
             recognizer.process(inputImage)
                 .addOnSuccessListener { visionText ->
                     val text = visionText.text.trim()
                     bitmap.recycle()
-                    val sourcePackage = TripOfferAccessibilityService.currentForegroundPackage
                     val sourcePlatform = com.example.hub.detector.CaptureDispatcher.platformForPackage(sourcePackage)
                     if (sourcePlatform == null) {
                         isAnalyzing.set(false)
