@@ -1341,15 +1341,34 @@ class HubEngine private constructor(context: Context) {
 
     private suspend fun restorePendingOffersFromRoom() {
         val now = System.currentTimeMillis()
+        val rows = db.getAllTripsSnapshot()
         val activeSourceSignals = db.getActiveSourceSignals()
         activeSourceSignals.forEach { signal ->
             val platform = HubPlatform.fromString(signal.platform) ?: return@forEach
-            centralOfferEvaluator.restoreActive(platform, signal.sourceSignalId)
+            val linkedRow = rows.firstOrNull { row ->
+                signal.offerId.isNotBlank() &&
+                    (row.hubOfferId == signal.offerId || row.offerId == signal.offerId)
+            }
+            val restoredSignature = linkedRow?.let { row ->
+                com.example.hub.detector.OfferPresenceSignature.create(
+                    platform = platform,
+                    fare = row.grossFare,
+                    origin = row.origin,
+                    destination = row.destination
+                )
+            }
+            val restoredMethod = linkedRow?.captureMethod
+                ?.let { runCatching { CaptureMethod.valueOf(it) }.getOrNull() }
+            centralOfferEvaluator.restoreActive(
+                platform = platform,
+                sourceSignalId = signal.sourceSignalId,
+                signature = restoredSignature,
+                captureMethod = restoredMethod
+            )
             if (signal.offerId.isNotBlank()) {
                 sourceSignalByOfferId[signal.offerId] = signal.sourceSignalId
             }
         }
-        val rows = db.getAllTripsSnapshot()
         val recentRows = rows.filter { now - it.timestamp in 0..currentOfferTtlMs }
         // Las pendientes vigentes se restauran en la cola Y se siembran en el
         // deduplicador: así no quedan invisibles y tampoco se duplican al releerlas.
