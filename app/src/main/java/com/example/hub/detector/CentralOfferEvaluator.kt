@@ -65,13 +65,22 @@ class CentralOfferEvaluator(
         // De lo contrario, ABSENT con el path nuevo no incrementaría la ausencia
         // de la instancia original y dejaría una identidad activa huérfana.
         if (current == null) {
+            // Accessibility, OCR y otros detectores pueden asignar IDs estructurales
+            // distintos a la misma tarjeta visible. La firma comercial exacta actúa
+            // como correlación entre fuentes, nunca como sustituto del ciclo de vida:
+            // solo se compara contra instancias que siguen activas en esta plataforma.
+            val signature = observation.signature
+            val signatureMatches = if (observation.state == SourceSignalState.VISIBLE && signature != null) {
+                platformSignals.entries.filter { (_, signal) -> signal.signature == signature }
+            } else emptyList()
             val structuralMatches = platformSignals.entries.filter { (activeId, _) ->
                 SourceAnchorMatcher.matchSignalIds(activeId, id).stable
             }
-            if (structuralMatches.size == 1) {
-                canonicalId = structuralMatches.single().key
-                current = structuralMatches.single().value
-            } else if (structuralMatches.size > 1) {
+            val matches = (signatureMatches + structuralMatches).distinctBy { it.key }
+            if (matches.size == 1) {
+                canonicalId = matches.single().key
+                current = matches.single().value
+            } else if (matches.size > 1) {
                 return when (observation.state) {
                     SourceSignalState.VISIBLE -> CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
                     SourceSignalState.ABSENT, SourceSignalState.UNKNOWN -> CentralOfferDecision.IGNORE_UNKNOWN
