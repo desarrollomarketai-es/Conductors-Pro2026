@@ -645,21 +645,15 @@ class HubEngine private constructor(context: Context) {
                 }
                 mainHandler.post {
                     HubTrace.mark(
-                        "HUD_SHOW_POST",
+                        "HUB_PRESENTATION_READY",
                         shownOffer.id,
                         "rowId" to tripRecord.id,
-                        "delayMs" to (System.currentTimeMillis() - shownOffer.detectedAt)
+                        "delayMs" to (System.currentTimeMillis() - shownOffer.detectedAt),
+                        "presentationOwner" to "FloatingHubService.pendingOfferRecords"
                     )
-                    if (isOfferStillPending(shownOffer.id)) {
-                        com.example.domain.LiveOfferAssistant.showFloatingOverlay(
-                            context = appContext,
-                            trip = tripRecord,
-                            config = config,
-                            durationSeconds = config.autoDismissSeconds.coerceIn(5, 60)
-                        )
-                        if (shownOffer.platform == HubPlatform.UBER) {
-                            com.example.domain.TripOfferAccessibilityService.instance?.startUberOfferWatcherIfNeeded(shownOffer.id)
-                        }
+                    if (isOfferStillPending(shownOffer.id) && shownOffer.platform == HubPlatform.UBER) {
+                        com.example.domain.TripOfferAccessibilityService.instance
+                            ?.startUberOfferWatcherIfNeeded(shownOffer.id)
                     }
                 }
             } catch (_: Exception) {}
