@@ -646,6 +646,10 @@ class HubEngine private constructor(context: Context) {
                     com.example.domain.LiveOfferAssistant.triggerOfferFeedback(appContext, tripRecord, config)
                 }
                 mainHandler.post {
+                    // Ensure the sole presentation owner is observing the durable
+                    // pending-offer flow, including when overlay permission was
+                    // granted after the app's first launch.
+                    com.example.domain.FloatingHubService.ensureStarted(appContext)
                     HubTrace.mark(
                         "HUB_PRESENTATION_READY",
                         shownOffer.id,
