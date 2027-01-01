@@ -82,6 +82,8 @@ class HubEngine private constructor(context: Context) {
     private val pendingLock = Any()
     /** Vincula cada tarjeta admitida con su identidad estructural en la app fuente. */
     private val sourceSignalByOfferId = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Closes the startup-restore race: primary presence gates OCR immediately. */
+    private val pendingAccessibilitySignals = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     /** Evita aceptar dos veces la misma oferta mientras Room confirma la transacción. */
     private val acceptingOfferIds = mutableSetOf<String>()
     private val rejectingOfferIds = mutableSetOf<String>()
@@ -223,7 +225,8 @@ class HubEngine private constructor(context: Context) {
     }
 
     fun hasActiveAccessibilityOffer(platform: HubPlatform): Boolean =
-        centralOfferEvaluator.hasActiveAccessibilitySignal(platform)
+        centralOfferEvaluator.hasActiveAccessibilitySignal(platform) ||
+            pendingAccessibilitySignals.any { it.startsWith("${platform.name}|") }
 
     suspend fun activeSourceSignalIds(): Map<HubPlatform, List<String>> {
         startupRestoreComplete.await()
@@ -234,7 +237,18 @@ class HubEngine private constructor(context: Context) {
 
     @Synchronized
     fun observeSourcePresence(obs: AgentObservation.SourcePresenceObserved): CentralOfferDecision {
-        if (!startupRestoreComplete.isCompleted) return CentralOfferDecision.IGNORE_UNKNOWN
+        val pendingKey = "${obs.platform.name}|${obs.sourceSignalId}"
+        val primaryVisible = obs.captureMethod == CaptureMethod.ACCESSIBILITY &&
+            obs.state == SourceSignalState.VISIBLE && obs.treeComplete
+        if (primaryVisible) pendingAccessibilitySignals.add(pendingKey)
+        if (!startupRestoreComplete.isCompleted) {
+            scope.launch {
+                startupRestoreComplete.await()
+                observeSourcePresence(obs)
+                pendingAccessibilitySignals.remove(pendingKey)
+            }
+            return CentralOfferDecision.IGNORE_UNKNOWN
+        }
         val durableSignalId = centralOfferEvaluator.canonicalSignalId(obs.platform, obs.sourceSignalId)
         val decision = centralOfferEvaluator.evaluate(
             CentralOfferObservation(
@@ -257,6 +271,14 @@ class HubEngine private constructor(context: Context) {
             "snapshot" to obs.snapshotId,
             "treeComplete" to obs.treeComplete
         )
+        if (primaryVisible || (
+                obs.captureMethod == CaptureMethod.ACCESSIBILITY &&
+                    obs.state == SourceSignalState.ABSENT &&
+                    decision == CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE
+            )
+        ) {
+            pendingAccessibilitySignals.remove(pendingKey)
+        }
         if (decision == CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE) {
             // La liberación durable es condicional por timestamp: una nueva
             // admisión posterior no puede ser desactivada por esta escritura tardía.
