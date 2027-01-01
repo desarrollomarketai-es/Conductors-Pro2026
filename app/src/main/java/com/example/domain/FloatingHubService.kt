@@ -189,16 +189,6 @@ class FloatingHubService : Service() {
             }
         }
 
-        fun showDetectedOffer(
-            context: Context,
-            trip: TripRecord,
-            durationSeconds: Int,
-            isTestPreview: Boolean = false
-        ) {
-            ensureStarted(context)
-            UnifiedFloatingHubController.showOffer(context, trip, durationSeconds, isTestPreview)
-        }
-
         fun dismissOffer(context: Context, resetCooldown: Boolean = false) {
             UnifiedFloatingHubController.dismissOffer(resetCooldown)
         }
