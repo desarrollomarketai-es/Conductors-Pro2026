@@ -97,6 +97,18 @@ class CentralOfferEvaluatorTest {
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a3", id = "signal-A")))
     }
 
+    @Test fun shiftedAccessibilityPathDoesNotAdmitTheSameVisibleOfferTwice() {
+        val firstId = "pkg=com.ubercab.driver|window=7|view=com.uber:id/offer|class=android.widget.FrameLayout|path=0.2.1"
+        val shiftedId = "pkg=com.ubercab.driver|window=7|view=com.uber:id/offer|class=android.widget.FrameLayout|path=0.3.1"
+
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", id = firstId)))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s1", id = shiftedId)))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+        assertEquals(firstId, evaluator.activeSignals(HubPlatform.UBER).single().sourceSignalId)
+    }
+
     @Test fun structuralIdentityAdmitsWithoutCommercialSignature() {
         assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", value = null)))
