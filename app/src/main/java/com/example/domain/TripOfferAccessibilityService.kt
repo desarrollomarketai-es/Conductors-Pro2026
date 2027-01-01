@@ -1081,9 +1081,15 @@ class TripOfferAccessibilityService : AccessibilityService() {
                     sourceTreeComplete = extraction.treeComplete
                 )
                 if (obs != null) {
-                    val shown = com.example.hub.engine.HubEngine.getInstance(applicationContext)
-                        .processObservation(obs)
-                    if (shown != null && !sourceSignalId.isNullOrBlank()) {
+                    val engine = com.example.hub.engine.HubEngine.getInstance(applicationContext)
+                    val shown = engine.processObservation(obs)
+                    // Even when OCR admitted the offer first, the Central evaluator
+                    // may correlate this Accessibility observation to that instance.
+                    // Track this detector ID as an alias so its own watcher can later
+                    // confirm ABSENT and release the canonical signal.
+                    if (!sourceSignalId.isNullOrBlank() &&
+                        (shown != null || engine.hasActiveAccessibilityOffer(sourcePlatform))
+                    ) {
                         activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
                             ConcurrentHashMap.newKeySet<String>()
                         }.add(sourceSignalId)
