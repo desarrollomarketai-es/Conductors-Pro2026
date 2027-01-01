@@ -54,7 +54,7 @@ import java.util.Locale
 enum class ScannedSubFilter {
     ALL,
     ACCEPTED,
-    REJECTED
+    NOT_ASSIGNED
 }
 
 @Composable
@@ -377,7 +377,7 @@ fun EmptyScannedTripsCard(scannedSubFilter: ScannedSubFilter, lang: String) {
             Text(
                 text = when (scannedSubFilter) {
                     ScannedSubFilter.ACCEPTED -> "No hay viajes marcados como aceptados aún"
-                    ScannedSubFilter.REJECTED -> "No hay viajes omitidos registrados"
+                    ScannedSubFilter.NOT_ASSIGNED -> "No hay viajes NO ASIGNADOS registrados"
                     else -> "No hay ofertas escaneadas todavía"
                 },
                 color = Color.White,
