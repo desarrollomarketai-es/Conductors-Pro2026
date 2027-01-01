@@ -87,7 +87,12 @@ class TripOfferAccessibilityService : AccessibilityService() {
             try {
                 val activeSnapshot = activeSourceSignalsByPlatform.entries
                     .flatMap { entry -> entry.value.toList().map { entry.key to it } }
-                if (activeSnapshot.isEmpty()) return
+                if (activeSnapshot.isEmpty()) {
+                    // Keep the lifecycle watcher alive while idle; otherwise the
+                    // first empty tick would permanently disable future releases.
+                    watcherHandler.postDelayed(this, 750L)
+                    return
+                }
 
                 val currentWindows = try { windows } catch (_: Throwable) { null }
                 activeSnapshot.forEach { (platform, signalId) ->
@@ -1102,17 +1107,8 @@ class TripOfferAccessibilityService : AccessibilityService() {
                 if (obs != null) {
                     val engine = com.example.hub.engine.HubEngine.getInstance(applicationContext)
                     val shown = engine.processObservation(obs)
-                    // Even when OCR admitted the offer first, the Central evaluator
-                    // may correlate this Accessibility observation to that instance.
-                    // Track this detector ID as an alias so its own watcher can later
-                    // confirm ABSENT and release the canonical signal.
-                    if (!sourceSignalId.isNullOrBlank() &&
-                        (shown != null || engine.hasActiveAccessibilityOffer(sourcePlatform))
-                    ) {
-                        activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
-                            ConcurrentHashMap.newKeySet<String>()
-                        }.add(sourceSignalId)
-                    }
+                    // Signal presence and alias ownership were registered before
+                    // parsing; the central watcher now owns its full lifecycle.
                     HubTrace.mark(
                         "A11Y_DISPATCH_DONE",
                         shown?.id,
