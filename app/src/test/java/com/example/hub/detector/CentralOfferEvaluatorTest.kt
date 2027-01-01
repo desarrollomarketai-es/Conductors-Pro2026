@@ -138,6 +138,25 @@ class CentralOfferEvaluatorTest {
             evaluator.evaluate(observation(SourceSignalState.ABSENT, "absent-2", id = shiftedId)))
     }
 
+    @Test fun differentDetectorIdsForSameVisibleOfferAreCorrelatedCentrally() {
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "accessibility-1", id = "accessibility-card-1")))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "ocr-1", id = "ocr-capture-99")))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+    }
+
+    @Test fun differentCommercialOfferCanBeAdmittedWhileAnotherIsVisible() {
+        val other = OfferPresenceSignature.create(
+            HubPlatform.UBER, 6200.0, "Retiro", "Belgrano"
+        )!!
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", id = "signal-A")))
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s1", id = "signal-B", value = other)))
+        assertEquals(2, evaluator.activeSignals(HubPlatform.UBER).size)
+    }
+
     @Test fun structuralIdentityAdmitsWithoutCommercialSignature() {
         assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", value = null)))
