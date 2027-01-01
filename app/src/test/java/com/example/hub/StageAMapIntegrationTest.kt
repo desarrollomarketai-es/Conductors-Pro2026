@@ -215,9 +215,13 @@ class StageAMapIntegrationTest {
             set(java.util.Calendar.SECOND, 0)
             set(java.util.Calendar.MILLISECOND, 0)
         }.timeInMillis
+        // En el primer día del mes todavía no existe un viaje anterior dentro del mes.
+        // En ese borde, ubicarlo justo antes del inicio evita crear una fecha futura.
+        val hasEarlierDayThisMonth = now - monthStart >= dayMs
         val uberEarlierThisMonth = TripRecord(
             id = 12L, platform = "Uber",
-            timestamp = monthStart + dayMs, state = "FINALIZADO"
+            timestamp = if (hasEarlierDayThisMonth) monthStart + dayMs else monthStart - 1L,
+            state = "FINALIZADO"
         )
         val uber60DaysAgo = TripRecord(id = 13L, platform = "Uber", timestamp = now - 60 * dayMs, state = "FINALIZADO")
         val trips = listOf(uberToday, didiToday, uberEarlierThisMonth, uber60DaysAgo)
@@ -251,9 +255,11 @@ class StageAMapIntegrationTest {
             activeTripIds = setOf(10L),
             tripFilter = TripFilter(period = StatsPeriod.MONTH)
         )
-        assertEquals(setOf(10L, 11L, 12L), monthAll.trips.map { it.id }.toSet())
+        val expectedMonthTripIds = if (hasEarlierDayThisMonth) setOf(10L, 11L, 12L) else setOf(10L, 11L)
+        val expectedMonthHistoricalRouteIds = if (hasEarlierDayThisMonth) setOf(11L, 12L) else setOf(11L)
+        assertEquals(expectedMonthTripIds, monthAll.trips.map { it.id }.toSet())
         assertEquals(setOf(10L), monthAll.activeRoutePoints.map { it.tripId }.toSet())
-        assertEquals(setOf(11L, 12L), monthAll.historicalRoutePoints.map { it.tripId }.toSet())
+        assertEquals(expectedMonthHistoricalRouteIds, monthAll.historicalRoutePoints.map { it.tripId }.toSet())
 
         // Filtro: ALL_TIME incluye los 4 viajes
         val allTime = SmartMapStyleProvider.filterTripsAndRoutes(
