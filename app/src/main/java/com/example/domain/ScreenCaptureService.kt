@@ -347,6 +347,15 @@ open class ScreenCaptureService : Service() {
             return
         }
 
+        // Accessibility is the primary detector. Once it has admitted an offer
+        // for this platform, do not spend cycles running OCR over the same live
+        // offer. OCR remains a fallback when Accessibility has not detected one.
+        if (fgPkg.isNotBlank() &&
+            TripOfferAccessibilityService.hasActiveAccessibilityOfferForPackage(fgPkg)
+        ) {
+            return
+        }
+
         val reader = imageReader ?: return
         var image: Image? = null
         try {
