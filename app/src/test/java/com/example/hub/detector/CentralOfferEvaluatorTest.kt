@@ -215,6 +215,8 @@ class CentralOfferEvaluatorTest {
         assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "ocr-visible", id = "ocr|uber|primary", method = CaptureMethod.OCR)))
         assertTrue(evaluator.hasActiveAccessibilitySignal(HubPlatform.UBER))
+        assertEquals("accessibility-slot",
+            evaluator.canonicalSignalId(HubPlatform.UBER, "ocr|uber|primary"))
 
         assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
             evaluator.evaluate(observation(SourceSignalState.ABSENT, "ocr-absent-1", id = "ocr|uber|primary", method = CaptureMethod.OCR)))
