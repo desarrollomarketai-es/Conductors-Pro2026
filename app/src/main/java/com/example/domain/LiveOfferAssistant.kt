@@ -1,19 +1,15 @@
 package com.example.domain
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.provider.Settings
 import android.util.Log
 import com.example.data.model.DriverConfig
 import com.example.data.model.TripRecord
-import com.example.hub.diagnostics.AccessibilityHealthMonitor
 import com.example.hub.diagnostics.HubTrace
 import com.example.hub.diagnostics.Stage0Diagnostics
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,56 +96,6 @@ object LiveOfferAssistant {
         if (config.audioAlertEnabled) {
             VoiceAssistant.speakTripOffer(appContext, trip, config)
         }
-    }
-
-    fun showFloatingOverlay(
-        context: Context,
-        trip: TripRecord,
-        config: DriverConfig = DriverConfig(),
-        durationSeconds: Int = 10
-    ) {
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            mainHandler.post { showFloatingOverlay(context, trip, config, durationSeconds) }
-            return
-        }
-
-        val appContext = context.applicationContext
-        lastAppContext = appContext
-        if (!Settings.canDrawOverlays(appContext)) {
-            Log.w(TAG, "Permiso de superposición no concedido.")
-            HubTrace.mark("HUD_PERMISSION_DENIED", trip.offerId, "rowId" to trip.id)
-            runCatching {
-                val overlayIntent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:${appContext.packageName}")
-                ).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                appContext.startActivity(overlayIntent)
-            }
-            return
-        }
-
-        _currentTripState.value = trip
-        _remainingSecondsState.value = durationSeconds
-        lastWindowOpenTimestamp = System.currentTimeMillis()
-        runCatching {
-            AccessibilityHealthMonitor.onPartnerOfferDetected(trip.platform)
-        }
-
-        FloatingHubService.showDetectedOffer(
-            context = appContext,
-            trip = trip,
-            durationSeconds = durationSeconds,
-            isTestPreview = trip.id <= 0L && trip.offerId.isBlank()
-        )
-        HubTrace.mark(
-            "HUD_ADDED",
-            trip.offerId,
-            "rowId" to trip.id,
-            "ageMs" to (System.currentTimeMillis() - trip.timestamp),
-            "seconds" to durationSeconds
-        )
     }
 
     fun clearOfferStateOnly(resetCooldown: Boolean = false) {
