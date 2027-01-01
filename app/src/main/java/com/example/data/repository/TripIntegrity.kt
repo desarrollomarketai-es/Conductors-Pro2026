@@ -140,7 +140,7 @@ internal object TripIntegrity {
             )
         }
 
-    /** Rechazo explícito (X de la plataforma): misma fila, sin tocar el bruto. */
+    /** Toda oferta no aceptada termina NO_ASIGNADA, sin tocar el importe bruto. */
     fun rejected(trip: TripRecord, now: Long): TripRecord {
         // Defensa de última línea: una X/callback atrasado nunca degrada una
         // aceptación ya confirmada, incluso si algún llamador omite su guardia.
@@ -149,8 +149,9 @@ internal object TripIntegrity {
         }
         return trip.copy(
             wasAccepted = false,
-            offerState = OfferState.RECHAZADA.name,
-            state = OfferState.RECHAZADA.name,
+            offerState = OfferState.NO_ASIGNADA.name,
+            state = OfferState.NO_ASIGNADA.name,
+            notAssignedAt = now,
             stateUpdatedAt = now,
             updatedAt = now
         )
