@@ -607,8 +607,8 @@ class TripRepository(private val db: AppDatabase) {
     }
 
     /**
-     * Marca como rechazada la fila detectada de una oferta cerrada con la X.
-     * No inserta nada y no degrada un viaje ya aceptado.
+     * Compatibilidad del callback de rechazo: el resultado de negocio único
+     * es NO_ASIGNADO. No inserta filas ni degrada un viaje ya aceptado.
      */
     suspend fun markOfferRejected(offerId: String): Boolean =
         markOfferRejectedByIdOrRow(offerId = offerId, tripId = 0L)
@@ -618,7 +618,7 @@ class TripRepository(private val db: AppDatabase) {
             ?: (tripId.takeIf { it > 0L }?.let { dao.getTripById(it) })
             ?: return@withTransaction false
         val canonical = OfferState.normalizeOrNull(row.state)
-        // Un viaje ya aceptado/activo/finalizado no puede volverse RECHAZADA por una X tardía.
+        // Una oferta aceptada nunca puede convertirse en NO_ASIGNADA por una X tardía.
         if (row.wasAccepted || canonical?.countsAsAccepted() == true) return@withTransaction false
 
         val now = System.currentTimeMillis()
@@ -633,10 +633,10 @@ class TripRepository(private val db: AppDatabase) {
                 source = TripLifecycle.SOURCE_HUD,
                 actor = TripLifecycle.ACTOR_DRIVER,
                 isManual = true,
-                note = "Oferta rechazada/cerrada"
+                note = "Oferta no asignada (rechazada/cerrada por el conductor)"
             )
         )
-        updateProcessedOfferState(row, offerId, OfferState.RECHAZADA.name, null)
+        updateProcessedOfferState(row, offerId, OfferState.NO_ASIGNADA.name, null)
         true
     }
 
@@ -650,12 +650,12 @@ class TripRepository(private val db: AppDatabase) {
         val now = System.currentTimeMillis()
         val updated = TripLifecycle.apply(
             trip = row,
-            toState = OfferState.EXPIRADA,
+            toState = OfferState.NO_ASIGNADA,
             now = now,
             source = TripLifecycle.SOURCE_HUD,
             actor = TripLifecycle.ACTOR_SYSTEM,
             isManual = false,
-            note = "Tiempo del HUB finalizado sin aceptación"
+            note = "Oferta no asignada: venció el tiempo del HUB sin aceptación"
         )
         dao.insertTrip(updated)
         eventDao.insert(
@@ -667,10 +667,10 @@ class TripRepository(private val db: AppDatabase) {
                 source = TripLifecycle.SOURCE_HUD,
                 actor = TripLifecycle.ACTOR_SYSTEM,
                 isManual = false,
-                note = "Oferta expirada"
+                note = "Oferta no asignada por vencimiento sin aceptación"
             )
         )
-        updateProcessedOfferState(row, offerId, OfferState.EXPIRADA.name, null)
+        updateProcessedOfferState(row, offerId, OfferState.NO_ASIGNADA.name, null)
         true
     }
 
