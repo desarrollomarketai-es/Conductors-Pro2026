@@ -611,9 +611,9 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = when (lang) {
-                                "en" -> "Rejected and lost offers never add money."
-                                "pt" -> "Ofertas recusadas e perdidas nunca somam dinheiro."
-                                else -> "Las ofertas rechazadas y perdidas nunca suman dinero."
+                                "en" -> "Offers that are not assigned never add money."
+                                "pt" -> "Ofertas NO ASIGNADAS nunca suman ingresos."
+                                else -> "Las ofertas NO ASIGNADAS nunca suman ingresos."
                             },
                             color = Color(0xFF64748B),
                             fontSize = 9.sp
@@ -657,17 +657,10 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                                 modifier = Modifier.weight(1f)
                             )
                             SummaryMetric(
-                                title = "Rechazadas",
-                                value = smartStats.rejected.toString(),
-                                subtitle = "${smartStats.rejectionRate.toInt()}%",
-                                color = Color(0xFFF87171),
-                                modifier = Modifier.weight(1f)
-                            )
-                            SummaryMetric(
-                                title = "Perdidas",
-                                value = smartStats.lost.toString(),
-                                subtitle = "no tomadas",
-                                color = Color(0xFF94A3B8),
+                                title = "NO ASIGNADOS",
+                                value = smartStats.notAssigned.toString(),
+                                subtitle = "${if (smartStats.offers > 0) (smartStats.notAssigned * 100 / smartStats.offers) else 0}% de ofertas",
+                                color = Color(0xFFF97316),
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1170,7 +1163,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                 val scannedOnlyTrips = trips.filterNot { it.isManual }
                 val filteredScannedTrips = when (scannedSubFilter) {
                     ScannedSubFilter.ACCEPTED -> scannedOnlyTrips.filter { it.wasAccepted || com.example.hub.engine.TripLifecycle.countsAsAccepted(it.state) }
-                    ScannedSubFilter.REJECTED -> scannedOnlyTrips.filter { it.state.equals("RECHAZADA", true) }
+                    ScannedSubFilter.NOT_ASSIGNED -> scannedOnlyTrips.filter { com.example.hub.model.OfferState.normalizeOrNull(it.state) == com.example.hub.model.OfferState.NO_ASIGNADA }
                     else -> scannedOnlyTrips
                 }
 
