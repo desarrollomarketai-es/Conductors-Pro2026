@@ -86,13 +86,14 @@ class CentralOfferEvaluatorTest {
         assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).single().consecutiveAbsentSnapshots)
     }
 
-    @Test fun differentSignalInstancesCanCoexistAndSameSignatureCanReturn() {
+    @Test fun sameSignatureAcrossSignalIdsCorrelatesAndReleasedSignalCanReturn() {
         evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a0", id = "signal-A"))
-        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "b0", id = "signal-B")))
+        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
         evaluator.evaluate(observation(SourceSignalState.ABSENT, "a1", id = "signal-A"))
         evaluator.evaluate(observation(SourceSignalState.ABSENT, "a2", id = "signal-A"))
-        assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
+        assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
         assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a3", id = "signal-A")))
     }
