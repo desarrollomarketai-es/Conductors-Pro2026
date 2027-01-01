@@ -7,8 +7,8 @@ import com.example.hub.model.OfferState
  *
  * Regla de negocio central: aceptar/en curso no es finalizar.
  * Solo [OfferState.FINALIZADO] cuenta como viaje realizado.
- * Mantiene diferenciados los resultados [OfferState.RECHAZADA],
- * [OfferState.EXPIRADA], [OfferState.CANCELADA] y [OfferState.NO_ASIGNADA].
+ * Toda oferta que no termina asignada converge en NO_ASIGNADA.
+ * RECHAZADA/EXPIRADA solo se aceptan como valores históricos de entrada.
  */
 object TripStateManager {
     private val allowedTransitions: Map<OfferState, Set<OfferState>> = mapOf(
@@ -45,7 +45,11 @@ object TripStateManager {
     }
 
     fun transition(from: OfferState, to: OfferState): OfferState {
-        return if (canTransition(from, to)) to else from
+        val canonicalTarget = when (to) {
+            OfferState.RECHAZADA, OfferState.EXPIRADA -> OfferState.NO_ASIGNADA
+            else -> to
+        }
+        return if (canTransition(from, canonicalTarget)) canonicalTarget else from
     }
 
     /**
