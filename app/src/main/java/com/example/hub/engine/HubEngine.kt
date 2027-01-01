@@ -222,6 +222,9 @@ class HubEngine private constructor(context: Context) {
         }
     }
 
+    fun hasActiveAccessibilityOffer(platform: HubPlatform): Boolean =
+        centralOfferEvaluator.hasActiveAccessibilitySignal(platform)
+
     suspend fun activeSourceSignalIds(): Map<HubPlatform, List<String>> {
         startupRestoreComplete.await()
         return CaptureDispatcher.SUPPORTED_PLATFORMS.associateWith { platform ->
