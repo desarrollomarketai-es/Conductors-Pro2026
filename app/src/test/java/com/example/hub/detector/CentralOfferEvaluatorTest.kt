@@ -1,5 +1,6 @@
 package com.example.hub.detector
 
+import com.example.hub.model.CaptureMethod
 import com.example.hub.model.HubPlatform
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,14 +17,16 @@ class CentralOfferEvaluatorTest {
         snapshot: String,
         id: String = "uber-window-7:offer-slot-A",
         complete: Boolean = true,
-        value: OfferPresenceSignature? = signature
+        value: OfferPresenceSignature? = signature,
+        method: CaptureMethod = CaptureMethod.ACCESSIBILITY
     ) = CentralOfferObservation(
         platform = HubPlatform.UBER,
         sourceSignalId = id,
         signature = value,
         state = state,
         snapshotId = snapshot,
-        treeComplete = complete
+        treeComplete = complete,
+        captureMethod = method
     )
 
     @Test fun thousandRepeatedEventsAdmitOnlyOnce() {
@@ -89,7 +92,7 @@ class CentralOfferEvaluatorTest {
     @Test fun sameSignatureAcrossSignalIdsCorrelatesAndReleasedSignalCanReturn() {
         evaluator.evaluate(observation(SourceSignalState.VISIBLE, "a0", id = "signal-A"))
         assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
-            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "b0", id = "signal-B")))
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "b0", id = "signal-B", method = CaptureMethod.OCR)))
         assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
         evaluator.evaluate(observation(SourceSignalState.ABSENT, "a1", id = "signal-A"))
         evaluator.evaluate(observation(SourceSignalState.ABSENT, "a2", id = "signal-A"))
@@ -143,7 +146,7 @@ class CentralOfferEvaluatorTest {
         assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "accessibility-1", id = "accessibility-card-1")))
         assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
-            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "ocr-1", id = "ocr-capture-99")))
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "ocr-1", id = "ocr-capture-99", method = CaptureMethod.OCR)))
         assertEquals(1, evaluator.activeSignals(HubPlatform.UBER).size)
     }
 
@@ -155,6 +158,15 @@ class CentralOfferEvaluatorTest {
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s0", id = "signal-A")))
         assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
             evaluator.evaluate(observation(SourceSignalState.VISIBLE, "s1", id = "signal-B", value = other)))
+        assertEquals(2, evaluator.activeSignals(HubPlatform.UBER).size)
+    }
+
+
+    @Test fun sameCommercialSignatureFromSameDetectorCanBeTwoDistinctVisibleInstances() {
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "same-a", id = "slot-A")))
+        assertEquals(CentralOfferDecision.ADMIT_NEW_INSTANCE,
+            evaluator.evaluate(observation(SourceSignalState.VISIBLE, "same-b", id = "slot-B")))
         assertEquals(2, evaluator.activeSignals(HubPlatform.UBER).size)
     }
 
