@@ -1064,8 +1064,7 @@ private fun HistoryFilters(
                 label = "Estado",
                 options = listOf(
                     "TODOS", "DETECTADA", "ASIGNADO", "EN_CURSO",
-                    "FINALIZADO", "RECHAZADA", "EXPIRADA",
-                    "CANCELADA", "NO_ASIGNADO"
+                    "FINALIZADO", "NO_ASIGNADO"
                 ),
                 selected = stateFilter,
                 onSelect = onState
@@ -1274,11 +1273,8 @@ private fun TripCard(
                     ActionChip("ACEPTAR", Color(0xFF00E676)) {
                         onTransition(OfferState.ACTIVO.name, null, "Aceptada desde Viajes (ASIGNADO)")
                     }
-                    ActionChip("RECHAZAR", Color(0xFFEF4444)) {
-                        onTransition(OfferState.RECHAZADA.name, null, "Rechazada desde Viajes")
-                    }
-                    ActionChip("Expiró", Color(0xFFF97316)) {
-                        onTransition(OfferState.EXPIRADA.name, null, "Oferta expirada o no tomada")
+                    ActionChip("NO ASIGNADO", Color(0xFFF97316)) {
+                        onTransition(OfferState.NO_ASIGNADA.name, null, "Oferta no asignada")
                     }
                 } else {
                     when (OfferState.normalizeOrNull(trip.state)) {
@@ -1286,11 +1282,8 @@ private fun TripCard(
                             ActionChip("ACEPTAR", Color(0xFF00E676)) {
                                 onTransition(OfferState.ACTIVO.name, null, "Aceptada desde Viajes (ASIGNADO)")
                             }
-                            ActionChip("Rechazar", Color(0xFF64748B)) {
-                                onTransition(OfferState.RECHAZADA.name, null, "Oferta rechazada")
-                            }
-                            ActionChip("Expirada", Color(0xFFF97316)) {
-                                onTransition(OfferState.EXPIRADA.name, null, "Oferta expirada")
+                            ActionChip("NO ASIGNADO", Color(0xFFF97316)) {
+                                onTransition(OfferState.NO_ASIGNADA.name, null, "Oferta no asignada")
                             }
                         }
                         OfferState.ACTIVO, OfferState.EN_CURSO -> Unit
@@ -1406,10 +1399,8 @@ private fun labelFor(state: String): String = when (OfferState.normalizeOrNull(s
     OfferState.ACTIVO -> "ASIGNADO"
     OfferState.EN_CURSO -> "En curso"
     OfferState.FINALIZADO -> "Finalizado"
-    OfferState.RECHAZADA -> "Rechazada"
-    OfferState.EXPIRADA -> "Expirada"
+    OfferState.RECHAZADA, OfferState.EXPIRADA, OfferState.NO_ASIGNADA -> "NO ASIGNADO"
     OfferState.CANCELADA -> "Cancelada"
-    OfferState.NO_ASIGNADA -> "NO ASIGNADO"
     null -> state.ifBlank { "Sin estado" }
 }
 
@@ -1418,8 +1409,7 @@ private fun stateColor(state: String): Color = when (OfferState.normalizeOrNull(
     OfferState.ACTIVO -> Color(0xFFF59E0B)
     OfferState.EN_CURSO -> Color(0xFF34D399)
     OfferState.FINALIZADO -> Color(0xFF00E676)
-    OfferState.RECHAZADA, OfferState.CANCELADA -> Color(0xFFEF4444)
-    OfferState.NO_ASIGNADA -> Color(0xFFF97316)
-    OfferState.EXPIRADA -> Color(0xFF64748B)
+    OfferState.RECHAZADA, OfferState.EXPIRADA, OfferState.NO_ASIGNADA -> Color(0xFFF97316)
+    OfferState.CANCELADA -> Color(0xFFEF4444)
     null -> Color(0xFF94A3B8)
 }
