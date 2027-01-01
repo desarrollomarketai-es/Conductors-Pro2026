@@ -1839,20 +1839,6 @@ class TripOfferAccessibilityService : AccessibilityService() {
         var currentForegroundPackage: String = ""
             private set
 
-        /**
-         * Accessibility is the primary offer detector. OCR is permitted to act
-         * only while Accessibility has not admitted an active offer for the
-         * foreground driver platform. The signal remains active until the
-         * central presence watcher confirms its disappearance.
-         */
-        fun hasActiveAccessibilityOfferForPackage(pkg: String): Boolean {
-            val platform = com.example.hub.detector.CaptureDispatcher.platformForPackage(pkg)
-                ?: return false
-            return instance?.activeSourceSignalsByPlatform
-                ?.get(platform)
-                ?.isNotEmpty() == true
-        }
-
         fun isDriverAppInForeground(): Boolean {
             val pkg = currentForegroundPackage.lowercase(Locale.ROOT)
             if (pkg.isBlank()) return false
