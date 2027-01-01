@@ -54,6 +54,10 @@ class CentralOfferEvaluator(
     )
 
     private val active = mutableMapOf<HubPlatform, MutableMap<String, ActiveSignal>>()
+    // Every detector-specific ID observed for the same live offer resolves to
+    // one canonical instance, so later ABSENT/UNKNOWN snapshots from either
+    // detector update and release that same instance.
+    private val aliases = mutableMapOf<HubPlatform, MutableMap<String, String>>()
 
     @Synchronized
     fun evaluate(observation: CentralOfferObservation): CentralOfferDecision {
@@ -62,8 +66,13 @@ class CentralOfferEvaluator(
             return CentralOfferDecision.INVALID_IDENTITY
         }
         val platformSignals = active.getOrPut(observation.platform) { linkedMapOf() }
-        var canonicalId = id
-        var current = platformSignals[id]
+        val platformAliases = aliases.getOrPut(observation.platform) { linkedMapOf() }
+        var canonicalId = platformAliases[id] ?: id
+        var current = platformSignals[canonicalId]
+        if (current == null && canonicalId != id) {
+            platformAliases.remove(id)
+            canonicalId = id
+        }
 
         // Resolver el cambio de path para TODOS los estados, no solo VISIBLE.
         // De lo contrario, ABSENT con el path nuevo no incrementaría la ausencia
@@ -88,6 +97,7 @@ class CentralOfferEvaluator(
             if (matches.size == 1) {
                 canonicalId = matches.single().key
                 current = matches.single().value
+                if (id != canonicalId) platformAliases[id] = canonicalId
             } else if (matches.size > 1) {
                 return when (observation.state) {
                     SourceSignalState.VISIBLE -> CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
@@ -120,7 +130,9 @@ class CentralOfferEvaluator(
                     current.absentSnapshots++
                     if (current.absentSnapshots >= requiredAbsentSnapshots) {
                         platformSignals.remove(canonicalId)
+                        platformAliases.entries.removeAll { it.key == canonicalId || it.value == canonicalId }
                         if (platformSignals.isEmpty()) active.remove(observation.platform)
+                        if (platformAliases.isEmpty()) aliases.remove(observation.platform)
                         CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE
                     } else {
                         CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
@@ -141,6 +153,7 @@ class CentralOfferEvaluator(
                 }
                 if (current == null) {
                     platformSignals[id] = ActiveSignal(signature, observation.captureMethod, lastSnapshotId = observation.snapshotId)
+                    platformAliases.remove(id)
                     CentralOfferDecision.ADMIT_NEW_INSTANCE
                 } else {
                     current.signature = signature ?: current.signature
@@ -166,7 +179,8 @@ class CentralOfferEvaluator(
         if (id.isEmpty()) return false
         val signals = active.getOrPut(platform) { linkedMapOf() }
         if (id in signals) return false
-        signals[id] = ActiveSignal(signature = null, captureMethod = null)
+        val restoredMethod = if (id.startsWith("ocr|")) CaptureMethod.OCR else CaptureMethod.ACCESSIBILITY
+        signals[id] = ActiveSignal(signature = null, captureMethod = restoredMethod)
         return true
     }
 
@@ -189,5 +203,5 @@ class CentralOfferEvaluator(
         active[platform]?.values?.any { it.captureMethod == CaptureMethod.ACCESSIBILITY } == true
 
     @Synchronized
-    fun clear() { active.clear() }
+    fun clear() { active.clear(); aliases.clear() }
 }
