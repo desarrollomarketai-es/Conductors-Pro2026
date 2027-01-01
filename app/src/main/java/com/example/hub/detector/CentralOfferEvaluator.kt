@@ -29,7 +29,9 @@ data class CentralOfferObservation(
     val state: SourceSignalState,
     val snapshotId: String,
     val treeComplete: Boolean,
-    val captureMethod: CaptureMethod? = null
+    val captureMethod: CaptureMethod? = null,
+    /** False for a detector presence signal that has not yielded a parsed offer yet. */
+    val offerAdmitted: Boolean = true
 )
 
 data class CentralOfferPresence(
@@ -38,7 +40,8 @@ data class CentralOfferPresence(
     val signature: OfferPresenceSignature?,
     val consecutiveAbsentSnapshots: Int,
     val lastSnapshotId: String,
-    val captureMethod: CaptureMethod?
+    val captureMethod: CaptureMethod?,
+    val offerAdmitted: Boolean
 )
 
 class CentralOfferEvaluator(
@@ -49,6 +52,7 @@ class CentralOfferEvaluator(
     private data class ActiveSignal(
         var signature: OfferPresenceSignature?,
         var captureMethod: CaptureMethod?,
+        var offerAdmitted: Boolean = true,
         var absentSnapshots: Int = 0,
         var lastSnapshotId: String = ""
     )
@@ -90,10 +94,23 @@ class CentralOfferEvaluator(
                         observation.captureMethod != signal.captureMethod
                 }
             } else emptyList()
+            val primaryFallbackMatches = when {
+                observation.state == SourceSignalState.VISIBLE &&
+                    !observation.offerAdmitted &&
+                    observation.captureMethod == CaptureMethod.ACCESSIBILITY ->
+                    platformSignals.entries.filter { it.value.captureMethod == CaptureMethod.OCR }
+                observation.state == SourceSignalState.VISIBLE &&
+                    observation.offerAdmitted &&
+                    observation.captureMethod == CaptureMethod.OCR ->
+                    platformSignals.entries.filter {
+                        it.value.captureMethod == CaptureMethod.ACCESSIBILITY && !it.value.offerAdmitted
+                    }
+                else -> emptyList()
+            }
             val structuralMatches = platformSignals.entries.filter { (activeId, _) ->
                 SourceAnchorMatcher.matchSignalIds(activeId, id).stable
             }
-            val matches = (signatureMatches + structuralMatches).distinctBy { it.key }
+            val matches = (signatureMatches + primaryFallbackMatches + structuralMatches).distinctBy { it.key }
             if (matches.size == 1) {
                 canonicalId = matches.single().key
                 current = matches.single().value
@@ -152,9 +169,15 @@ class CentralOfferEvaluator(
                     return CentralOfferDecision.IGNORE_UNKNOWN
                 }
                 if (current == null) {
-                    platformSignals[id] = ActiveSignal(signature, observation.captureMethod, lastSnapshotId = observation.snapshotId)
+                    platformSignals[id] = ActiveSignal(
+                        signature = signature,
+                        captureMethod = observation.captureMethod,
+                        offerAdmitted = observation.offerAdmitted,
+                        lastSnapshotId = observation.snapshotId
+                    )
                     platformAliases.remove(id)
-                    CentralOfferDecision.ADMIT_NEW_INSTANCE
+                    if (observation.offerAdmitted) CentralOfferDecision.ADMIT_NEW_INSTANCE
+                    else CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
                 } else {
                     current.signature = signature ?: current.signature
                     if (observation.captureMethod == CaptureMethod.ACCESSIBILITY || current.captureMethod == null) {
@@ -162,7 +185,19 @@ class CentralOfferEvaluator(
                     }
                     current.absentSnapshots = 0
                     current.lastSnapshotId = observation.snapshotId
-                    CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
+                    val blockedByPrimaryPresence =
+                        observation.offerAdmitted &&
+                            observation.captureMethod == CaptureMethod.OCR &&
+                            current.captureMethod == CaptureMethod.ACCESSIBILITY &&
+                            !current.offerAdmitted
+                    if (blockedByPrimaryPresence) {
+                        CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
+                    } else if (observation.offerAdmitted && !current.offerAdmitted) {
+                        current.offerAdmitted = true
+                        CentralOfferDecision.ADMIT_NEW_INSTANCE
+                    } else {
+                        CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE
+                    }
                 }
             }
         }
@@ -178,13 +213,14 @@ class CentralOfferEvaluator(
         platform: HubPlatform,
         sourceSignalId: String,
         signature: OfferPresenceSignature? = null,
-        captureMethod: CaptureMethod? = if (sourceSignalId.startsWith("ocr|")) CaptureMethod.OCR else CaptureMethod.ACCESSIBILITY
+        captureMethod: CaptureMethod? = if (sourceSignalId.startsWith("ocr|")) CaptureMethod.OCR else CaptureMethod.ACCESSIBILITY,
+        offerAdmitted: Boolean = true
     ): Boolean {
         val id = sourceSignalId.trim()
         if (id.isEmpty()) return false
         val signals = active.getOrPut(platform) { linkedMapOf() }
         if (id in signals) return false
-        signals[id] = ActiveSignal(signature = signature, captureMethod = captureMethod)
+        signals[id] = ActiveSignal(signature = signature, captureMethod = captureMethod, offerAdmitted = offerAdmitted)
         return true
     }
 
@@ -197,7 +233,8 @@ class CentralOfferEvaluator(
                 signature = signal.signature,
                 consecutiveAbsentSnapshots = signal.absentSnapshots,
                 lastSnapshotId = signal.lastSnapshotId,
-                captureMethod = signal.captureMethod
+                captureMethod = signal.captureMethod,
+                offerAdmitted = signal.offerAdmitted
             )
         }.orEmpty()
 
