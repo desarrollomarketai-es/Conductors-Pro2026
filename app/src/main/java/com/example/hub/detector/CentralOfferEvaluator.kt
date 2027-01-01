@@ -174,13 +174,17 @@ class CentralOfferEvaluator(
      * completas nuevas antes de poder liberarla.
      */
     @Synchronized
-    fun restoreActive(platform: HubPlatform, sourceSignalId: String): Boolean {
+    fun restoreActive(
+        platform: HubPlatform,
+        sourceSignalId: String,
+        signature: OfferPresenceSignature? = null,
+        captureMethod: CaptureMethod? = if (sourceSignalId.startsWith("ocr|")) CaptureMethod.OCR else CaptureMethod.ACCESSIBILITY
+    ): Boolean {
         val id = sourceSignalId.trim()
         if (id.isEmpty()) return false
         val signals = active.getOrPut(platform) { linkedMapOf() }
         if (id in signals) return false
-        val restoredMethod = if (id.startsWith("ocr|")) CaptureMethod.OCR else CaptureMethod.ACCESSIBILITY
-        signals[id] = ActiveSignal(signature = null, captureMethod = restoredMethod)
+        signals[id] = ActiveSignal(signature = signature, captureMethod = captureMethod)
         return true
     }
 
