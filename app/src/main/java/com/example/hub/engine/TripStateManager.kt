@@ -15,8 +15,6 @@ object TripStateManager {
         OfferState.DETECTADA to setOf(
             OfferState.ACTIVO,
             OfferState.EN_CURSO,
-            OfferState.RECHAZADA,
-            OfferState.EXPIRADA,
             OfferState.CANCELADA,
             OfferState.NO_ASIGNADA
         ),
@@ -24,16 +22,13 @@ object TripStateManager {
             OfferState.EN_CURSO,
             OfferState.FINALIZADO,
             OfferState.NO_ASIGNADA,
-            OfferState.CANCELADA,
-            OfferState.EXPIRADA
+            OfferState.CANCELADA
         ),
         OfferState.EN_CURSO to setOf(
             OfferState.FINALIZADO,
             OfferState.CANCELADA,
             OfferState.NO_ASIGNADA
         ),
-        OfferState.RECHAZADA to emptySet(),
-        OfferState.EXPIRADA to emptySet(),
         OfferState.NO_ASIGNADA to emptySet(),
         OfferState.CANCELADA to emptySet(),
         OfferState.FINALIZADO to emptySet()
