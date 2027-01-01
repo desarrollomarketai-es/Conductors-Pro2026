@@ -15,8 +15,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Pruebas JVM de Etapa 1 para el modelo canónico de 8 estados,
- * diferenciación de RECHAZADA/EXPIRADA/CANCELADA/NO_ASIGNADA y procedencia de aceptación.
+ * Pruebas JVM del ciclo de vida: los estados históricos RECHAZADA/EXPIRADA
+ * se normalizan a NO_ASIGNADA y nunca generan ingresos.
  */
 class TripLifecycleV2Test {
 
@@ -38,19 +38,21 @@ class TripLifecycleV2Test {
 
         assertEquals(OfferState.DETECTADA, OfferState.normalizeOrNull("MOSTRADA"))
         assertEquals(OfferState.DETECTADA, OfferState.normalizeOrNull("PENDIENTE_CONFIRMACION"))
-        assertEquals(OfferState.EXPIRADA, OfferState.normalizeOrNull("NO_TOMADA"))
-        assertEquals(OfferState.EXPIRADA, OfferState.normalizeOrNull("DESAPARECIDA"))
-        assertEquals(OfferState.EXPIRADA, OfferState.normalizeOrNull("PERDIDA"))
+        assertEquals(OfferState.NO_ASIGNADA, OfferState.normalizeOrNull("NO_TOMADA"))
+        assertEquals(OfferState.NO_ASIGNADA, OfferState.normalizeOrNull("DESAPARECIDA"))
+        assertEquals(OfferState.NO_ASIGNADA, OfferState.normalizeOrNull("PERDIDA"))
         assertEquals(OfferState.ACTIVO, OfferState.normalizeOrNull("ACEPTADA"))
         assertEquals(OfferState.ACTIVO, OfferState.normalizeOrNull("ASIGNADA"))
         assertEquals(OfferState.ACTIVO, OfferState.normalizeOrNull("ACTIVA"))
         assertEquals(OfferState.EN_CURSO, OfferState.normalizeOrNull("EN_VIAJE"))
         assertEquals(OfferState.FINALIZADO, OfferState.normalizeOrNull("FINALIZADA"))
         assertEquals(OfferState.NO_ASIGNADA, OfferState.normalizeOrNull("NO_ASIGNADO"))
+        assertEquals(OfferState.NO_ASIGNADA, OfferState.normalizeOrNull("RECHAZADA"))
+        assertEquals(OfferState.NO_ASIGNADA, OfferState.normalizeOrNull("EXPIRADA"))
     }
 
     @Test
-    fun `estados terminales negativos permanecen diferenciados y no suman ingresos`() {
+    fun `estados historicos no asignados se consolidan y no suman ingresos`() {
         val now = 1_700_000_000_000L
         val negativeStates = listOf(
             OfferState.RECHAZADA,
@@ -86,9 +88,10 @@ class TripLifecycleV2Test {
         val stats = StatsEngine.compute(rows, TripFilter())
         assertEquals(4, stats.offers)
         assertEquals(0, stats.completed)
-        assertEquals(1, stats.rejected)
-        // EXPIRADA + CANCELADA + NO_ASIGNADA se reflejan como no concretadas, nunca como ingresos realizados
-        assertEquals(3, stats.lost)
+        assertEquals(0, stats.rejected)
+        // Los tres alias históricos y NO_ASIGNADA se contabilizan juntos, sin ingresos.
+        assertEquals(4, stats.lost)
+        assertEquals(3, stats.notAssigned)
         assertEquals(0.0, stats.earnings.realized, 0.0)
         assertEquals(0.0, stats.earnings.estimatedPending, 0.0)
     }
