@@ -1,5 +1,6 @@
 package com.example.hub.detector
 
+import com.example.hub.model.CaptureMethod
 import com.example.hub.model.HubPlatform
 
 /**
@@ -27,7 +28,8 @@ data class CentralOfferObservation(
     val signature: OfferPresenceSignature?,
     val state: SourceSignalState,
     val snapshotId: String,
-    val treeComplete: Boolean
+    val treeComplete: Boolean,
+    val captureMethod: CaptureMethod? = null
 )
 
 data class CentralOfferPresence(
@@ -45,6 +47,7 @@ class CentralOfferEvaluator(
 
     private data class ActiveSignal(
         var signature: OfferPresenceSignature?,
+        val captureMethod: CaptureMethod?,
         var absentSnapshots: Int = 0,
         var lastSnapshotId: String = ""
     )
@@ -71,7 +74,11 @@ class CentralOfferEvaluator(
             // solo se compara contra instancias que siguen activas en esta plataforma.
             val signature = observation.signature
             val signatureMatches = if (observation.state == SourceSignalState.VISIBLE && signature != null) {
-                platformSignals.entries.filter { (_, signal) -> signal.signature == signature }
+                platformSignals.entries.filter { (_, signal) ->
+                    signal.signature == signature &&
+                        observation.captureMethod != null && signal.captureMethod != null &&
+                        observation.captureMethod != signal.captureMethod
+                }
             } else emptyList()
             val structuralMatches = platformSignals.entries.filter { (activeId, _) ->
                 SourceAnchorMatcher.matchSignalIds(activeId, id).stable
@@ -132,7 +139,7 @@ class CentralOfferEvaluator(
                     return CentralOfferDecision.IGNORE_UNKNOWN
                 }
                 if (current == null) {
-                    platformSignals[id] = ActiveSignal(signature, lastSnapshotId = observation.snapshotId)
+                    platformSignals[id] = ActiveSignal(signature, observation.captureMethod, lastSnapshotId = observation.snapshotId)
                     CentralOfferDecision.ADMIT_NEW_INSTANCE
                 } else {
                     current.signature = signature ?: current.signature
@@ -155,7 +162,7 @@ class CentralOfferEvaluator(
         if (id.isEmpty()) return false
         val signals = active.getOrPut(platform) { linkedMapOf() }
         if (id in signals) return false
-        signals[id] = ActiveSignal(signature = null)
+        signals[id] = ActiveSignal(signature = null, captureMethod = null)
         return true
     }
 
