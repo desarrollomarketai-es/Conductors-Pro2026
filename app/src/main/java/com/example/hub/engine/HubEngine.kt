@@ -235,6 +235,7 @@ class HubEngine private constructor(context: Context) {
     @Synchronized
     fun observeSourcePresence(obs: AgentObservation.SourcePresenceObserved): CentralOfferDecision {
         if (!startupRestoreComplete.isCompleted) return CentralOfferDecision.IGNORE_UNKNOWN
+        val durableSignalId = centralOfferEvaluator.canonicalSignalId(obs.platform, obs.sourceSignalId)
         val decision = centralOfferEvaluator.evaluate(
             CentralOfferObservation(
                 platform = obs.platform,
@@ -260,7 +261,7 @@ class HubEngine private constructor(context: Context) {
             scope.launch {
                 runCatching {
                     dbWriteMutex.withLock {
-                        db.releaseSourceSignal(obs.platform, obs.sourceSignalId, obs.timestamp)
+                        db.releaseSourceSignal(obs.platform, durableSignalId, obs.timestamp)
                     }
                 }.onFailure { error ->
                     HubTrace.mark(
