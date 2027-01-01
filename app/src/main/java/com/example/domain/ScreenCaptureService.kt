@@ -534,6 +534,26 @@ open class ScreenCaptureService : Service() {
         }
     }
 
+    private fun publishOcrPresence(
+        engine: com.example.hub.engine.HubEngine,
+        platform: com.example.hub.model.HubPlatform,
+        signalId: String,
+        state: com.example.hub.detector.SourceSignalState,
+        treeComplete: Boolean
+    ) {
+        val observation = com.example.hub.detector.AgentObservation.SourcePresenceObserved(
+            platform = platform,
+            sourceSignalId = signalId,
+            snapshotId = "ocr-presence-${android.os.SystemClock.uptimeMillis()}-${ocrSnapshotCounter.incrementAndGet()}",
+            state = state,
+            treeComplete = treeComplete
+        )
+        val decision = engine.observeSourcePresence(observation)
+        if (decision == com.example.hub.detector.CentralOfferDecision.RELEASED_AFTER_CONFIRMED_ABSENCE) {
+            activeOcrSignalIds.remove(platform, signalId)
+        }
+    }
+
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
