@@ -420,6 +420,9 @@ object UnifiedFloatingHubController {
                 PreferencesManager.getInstance(ctx).getConfig().autoDismissSeconds
             }.getOrDefault(15).coerceIn(5, 60)
             records.forEach { record ->
+                // HubEngine publishes a provisional id=0 record while Room persistence
+                // is pending. Never present it: only durable rows may reach the HUD.
+                if (record.id <= 0L) return@forEach
                 val ref = record.hubOfferId.ifBlank { record.offerId }
                 val alreadyQueued = pendingOffersQueue.any { sameOfferOrRow(it.trip, record) }
                 val alreadyActive = activeTrips.any { sameOfferOrRow(it, record) }
