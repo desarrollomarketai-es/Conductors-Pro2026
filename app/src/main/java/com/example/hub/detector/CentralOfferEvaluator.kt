@@ -197,6 +197,12 @@ class CentralOfferEvaluator(
             )
         }.orEmpty()
 
+    @Synchronized
+    fun canonicalSignalId(platform: HubPlatform, sourceSignalId: String): String {
+        val id = sourceSignalId.trim()
+        return aliases[platform]?.get(id) ?: id
+    }
+
     /** True while at least one live offer instance was admitted from Accessibility. */
     @Synchronized
     fun hasActiveAccessibilitySignal(platform: HubPlatform): Boolean =
