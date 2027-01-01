@@ -27,6 +27,22 @@ class SourceAnchorMatcherTest {
     }
 
     @Test
+    fun signalIdsWithShiftedNodePathResolveToSameVisibleSourceSlot() {
+        val first = "pkg=com.ubercab.driver|window=7|$expected"
+        val shifted = "pkg=com.ubercab.driver|window=7|view=com.uber:id/offer|class=android.widget.FrameLayout|path=0.3.1"
+        assertEquals(SourceAnchorMatch(exact = false, stable = true),
+            SourceAnchorMatcher.matchSignalIds(first, shifted))
+    }
+
+    @Test
+    fun signalIdsFromDifferentWindowsRemainDistinct() {
+        val first = "pkg=com.ubercab.driver|window=7|$expected"
+        val otherWindow = "pkg=com.ubercab.driver|window=8|$expected"
+        assertEquals(SourceAnchorMatch(exact = false, stable = false),
+            SourceAnchorMatcher.matchSignalIds(first, otherWindow))
+    }
+
+    @Test
     fun blankAnchorsNeverConfirmPresenceOrBlockAbsence() {
         assertEquals(SourceAnchorMatch(exact = false, stable = false),
             SourceAnchorMatcher.match("", expected))
