@@ -1048,6 +1048,25 @@ class TripOfferAccessibilityService : AccessibilityService() {
             return
         }
 
+        // Register Accessibility signal presence before parsing. Even if the
+        // parser cannot extract every field, OCR must not take over a signal
+        // already detected by the primary detector.
+        if (!sourceSignalId.isNullOrBlank()) {
+            hubEngine.observeSourcePresence(
+                com.example.hub.detector.AgentObservation.SourcePresenceObserved(
+                    platform = sourcePlatform,
+                    sourceSignalId = sourceSignalId,
+                    snapshotId = extraction.snapshotId,
+                    state = SourceSignalState.VISIBLE,
+                    treeComplete = extraction.treeComplete,
+                    captureMethod = com.example.hub.model.CaptureMethod.ACCESSIBILITY
+                )
+            )
+            activeSourceSignalsByPlatform.computeIfAbsent(sourcePlatform) {
+                ConcurrentHashMap.newKeySet<String>()
+            }.add(sourceSignalId)
+        }
+
         val textHash = com.example.hub.detector.OfferTextNormalizer.stableScreenHash(extractedText)
 
         val now = System.currentTimeMillis()
