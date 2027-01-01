@@ -240,6 +240,8 @@ internal object HubOfferQueuePolicy {
 object UnifiedFloatingHubController {
     private const val TAG = "UnifiedFloatingHub"
     private const val MAX_PENDING_REAL_OFFERS = 3
+    private const val SUPPRESSION_PREFS = "hub_offer_suppression"
+    private const val SUPPRESSION_KEYS = "suppressed_offer_instance_ids"
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -269,6 +271,34 @@ object UnifiedFloatingHubController {
     private var selectedOfferIdx: Int = 0
 
     private val suppressedOfferIds = LinkedHashMap<String, Long>()
+    private var suppressionLoaded = false
+
+    private fun loadSuppressedOfferIds(context: Context) {
+        if (suppressionLoaded) return
+        synchronized(suppressedOfferIds) {
+            if (suppressionLoaded) return
+            val saved = context.getSharedPreferences(SUPPRESSION_PREFS, Context.MODE_PRIVATE)
+                .getStringSet(SUPPRESSION_KEYS, emptySet()).orEmpty()
+            saved.forEach { suppressedOfferIds[it] = 0L }
+            while (suppressedOfferIds.size > 512) {
+                val iterator = suppressedOfferIds.entries.iterator()
+                if (iterator.hasNext()) {
+                    iterator.next()
+                    iterator.remove()
+                } else break
+            }
+            suppressionLoaded = true
+        }
+    }
+
+    private fun persistSuppressedOfferIds() {
+        val context = appContext ?: return
+        val snapshot = synchronized(suppressedOfferIds) { suppressedOfferIds.keys.toSet() }
+        context.getSharedPreferences(SUPPRESSION_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putStringSet(SUPPRESSION_KEYS, snapshot)
+            .apply()
+    }
 
     private fun currentOfferEntry(): QueuedOffer? {
         if (pendingOffersQueue.isEmpty()) return null
@@ -337,6 +367,7 @@ object UnifiedFloatingHubController {
 
     fun attachContext(context: Context) {
         appContext = context.applicationContext
+        loadSuppressedOfferIds(context.applicationContext)
     }
 
     fun refreshFromDatabase(context: Context) {
@@ -665,6 +696,7 @@ object UnifiedFloatingHubController {
                 iterator.remove()
             } else break
         }
+        persistSuppressedOfferIds()
     }
 
     private fun renderNow() {
