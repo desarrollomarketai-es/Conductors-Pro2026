@@ -46,7 +46,8 @@ sealed class AgentObservation {
         val snapshotId: String,
         val state: SourceSignalState,
         val treeComplete: Boolean,
-        val signature: OfferPresenceSignature? = null
+        val signature: OfferPresenceSignature? = null,
+        val captureMethod: CaptureMethod? = null
     ) : AgentObservation()
 
     data class AcceptanceConfirmed(
