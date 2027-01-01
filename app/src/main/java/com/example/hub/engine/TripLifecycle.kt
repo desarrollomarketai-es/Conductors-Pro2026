@@ -201,12 +201,18 @@ object TripLifecycle {
         note: String = "",
         collectedFare: Double? = null
     ): TripRecord {
-        val target = toState.name
+        // Toda oferta no concretada converge al mismo resultado de negocio.
+        // Se conservan RECHAZADA/EXPIRADA únicamente para compatibilidad de lectura.
+        val canonicalState = when (toState) {
+            OfferState.RECHAZADA, OfferState.EXPIRADA -> OfferState.NO_ASIGNADA
+            else -> toState
+        }
+        val target = canonicalState.name
         // La aceptación es un hecho histórico: una cancelación o un fallo de asignación
         // posterior no debe borrarla. Solo una oferta nunca aceptada permanece false.
-        val accepted = trip.wasAccepted || toState.countsAsAccepted()
+        val accepted = trip.wasAccepted || canonicalState.countsAsAccepted()
 
-        val collected = if (toState == OfferState.FINALIZADO && collectedFare != null) {
+        val collected = if (canonicalState == OfferState.FINALIZADO && collectedFare != null) {
             collectedFare.coerceAtLeast(0.0)
         } else {
             trip.actualCollectedFare
@@ -222,10 +228,10 @@ object TripLifecycle {
             acceptedFare = if (accepted && trip.acceptedFare <= 0.0) trip.grossFare else trip.acceptedFare,
             actualCollectedFare = collected,
             fareDifference = difference,
-            assignedAt = if ((toState == OfferState.ACTIVO || toState == OfferState.EN_CURSO) && trip.assignedAt == 0L) now else trip.assignedAt,
-            finalizedAt = if (toState == OfferState.FINALIZADO) now else trip.finalizedAt,
-            notAssignedAt = if (toState == OfferState.NO_ASIGNADA) now else trip.notAssignedAt,
-            cancelledAt = if (toState == OfferState.CANCELADA) now else trip.cancelledAt,
+            assignedAt = if ((canonicalState == OfferState.ACTIVO || canonicalState == OfferState.EN_CURSO) && trip.assignedAt == 0L) now else trip.assignedAt,
+            finalizedAt = if (canonicalState == OfferState.FINALIZADO) now else trip.finalizedAt,
+            notAssignedAt = if (canonicalState == OfferState.NO_ASIGNADA) now else trip.notAssignedAt,
+            cancelledAt = if (canonicalState == OfferState.CANCELADA) now else trip.cancelledAt,
             stateSource = source,
             stateUpdatedAt = now,
             // Una acción explícita del conductor resuelve la revisión pendiente.
