@@ -644,7 +644,7 @@ fun ScannedTripsAnalyticsView(
 
             FilterChip(
                 selected = selectedSubFilter == ScannedSubFilter.NOT_ASSIGNED,
-                onClick = { onSelectSubFilter(ScannedSubFilter.REJECTED) },
+                onClick = { onSelectSubFilter(ScannedSubFilter.NOT_ASSIGNED) },
                 label = { Text("NO ASIGNADOS (${periodTrips.count { com.example.hub.model.OfferState.normalizeOrNull(it.state) == com.example.hub.model.OfferState.NO_ASIGNADA }})") },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = Color(0xFFEF4444),
