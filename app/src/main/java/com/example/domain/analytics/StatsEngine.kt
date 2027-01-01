@@ -191,13 +191,14 @@ object StatsEngine {
                 canonical == com.example.hub.model.OfferState.ACTIVO ||
                     canonical == com.example.hub.model.OfferState.EN_CURSO
                 )
-            val isRejected = isOffer && canonical == com.example.hub.model.OfferState.RECHAZADA
-            val isExpired = isOffer && canonical == com.example.hub.model.OfferState.EXPIRADA
+            // Rechazo, cierre y vencimiento se consolidan como NO_ASIGNADA.
+            val isRejected = false
+            val isExpired = false
             val isCancelled = isOffer && canonical == com.example.hub.model.OfferState.CANCELADA
             val isNotAssigned = isOffer && canonical == com.example.hub.model.OfferState.NO_ASIGNADA
             val isInProgress = isOffer && canonical == com.example.hub.model.OfferState.EN_CURSO
             val isAssignedPending = isOffer && canonical == com.example.hub.model.OfferState.ACTIVO
-            val isLost = isExpired || isCancelled || isNotAssigned
+            val isLost = isCancelled || isNotAssigned
             val dayStart = startOfDay(trip.timestamp)
 
             val tripEarnings = when {
