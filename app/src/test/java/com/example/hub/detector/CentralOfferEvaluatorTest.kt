@@ -239,4 +239,30 @@ class CentralOfferEvaluatorTest {
         assertTrue(evaluator.activeSignals(HubPlatform.UBER).isEmpty())
     }
 
+
+    @Test fun restoredOcrSignalCorrelatesWithAccessibilityUsingPersistedSignature() {
+        val restored = CentralOfferEvaluator()
+        assertTrue(restored.restoreActive(
+            HubPlatform.UBER,
+            "ocr|pkg=com.ubercab.driver|platform=UBER|slot=primary-offer",
+            signature,
+            CaptureMethod.OCR
+        ))
+        assertEquals(CentralOfferDecision.SUPPRESS_ALREADY_VISIBLE,
+            restored.evaluate(observation(
+                SourceSignalState.VISIBLE,
+                "accessibility-after-restart",
+                id = "pkg=com.ubercab.driver|window=7|view=offer|path=0",
+                method = CaptureMethod.ACCESSIBILITY
+            )))
+        assertTrue(restored.hasActiveAccessibilitySignal(HubPlatform.UBER))
+        assertEquals(
+            "ocr|pkg=com.ubercab.driver|platform=UBER|slot=primary-offer",
+            restored.canonicalSignalId(
+                HubPlatform.UBER,
+                "pkg=com.ubercab.driver|window=7|view=offer|path=0"
+            )
+        )
+    }
+
 }
