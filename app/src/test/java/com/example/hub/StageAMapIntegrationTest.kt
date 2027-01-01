@@ -207,7 +207,18 @@ class StageAMapIntegrationTest {
 
         val uberToday = TripRecord(id = 10L, platform = "Uber", timestamp = now - 3_600_000L, state = "FINALIZADO")
         val didiToday = TripRecord(id = 11L, platform = "DiDi", timestamp = now - 3_600_000L, state = "FINALIZADO")
-        val uber15DaysAgo = TripRecord(id = 12L, platform = "Uber", timestamp = now - 15 * dayMs, state = "FINALIZADO")
+        val monthStart = java.util.Calendar.getInstance().apply {
+            timeInMillis = now
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val uberEarlierThisMonth = TripRecord(
+            id = 12L, platform = "Uber",
+            timestamp = monthStart + dayMs, state = "FINALIZADO"
+        )
         val uber60DaysAgo = TripRecord(id = 13L, platform = "Uber", timestamp = now - 60 * dayMs, state = "FINALIZADO")
         val trips = listOf(uberToday, didiToday, uber15DaysAgo, uber60DaysAgo)
 
@@ -233,7 +244,7 @@ class StageAMapIntegrationTest {
         assertEquals(listOf(10L), uberWeek.trips.map { it.id })
         assertEquals(setOf(10L), uberWeek.historicalRoutePoints.map { it.tripId }.toSet())
 
-        // Filtro: MONTH incluye hoy + 15 días, excluye 60 días
+        // Filtro: MONTH incluye viajes del mes calendario actual y excluye 60 días
         val monthAll = SmartMapStyleProvider.filterTripsAndRoutes(
             allTrips = trips,
             allRoutePoints = allPoints,
