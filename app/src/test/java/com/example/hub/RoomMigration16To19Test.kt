@@ -163,6 +163,8 @@ class RoomMigration16To20Test {
             db.execSQL("INSERT INTO processed_offers (offerId, platform, fingerprint, detectedAt, state) VALUES ('off-1', 'UBER', 'fp1', 1000, 'MOSTRADA')")
             db.execSQL("INSERT INTO processed_offers (offerId, platform, fingerprint, detectedAt, state) VALUES ('off-2', 'DIDI', 'fp2', 2000, 'FINALIZADA')")
             db.execSQL("INSERT INTO processed_offers (offerId, platform, fingerprint, detectedAt, state) VALUES ('off-3', 'CABIFY', 'fp3', 3000, 'NO_ASIGNADO')")
+            // Caso histórico: pasajero pagó menos que el bruto ofrecido.
+            db.execSQL("UPDATE trips SET actualCollectedFare = 400.0 WHERE id = 1")
         } finally {
             rawHelper.close()
         }
@@ -175,7 +177,7 @@ class RoomMigration16To20Test {
         try {
             val sdb = roomDb.openHelper.writableDatabase
 
-            // Verificar versión final 20
+            // Verificar versión final 21
             assertEquals(21, sdb.version)
 
             // 1) Tabla trip_incidents creada y validada por Room
@@ -241,7 +243,7 @@ class RoomMigration16To20Test {
             sdb.query("SELECT platformCompensationReceived, platformCompensationStatus FROM trips WHERE id = 1").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals(0.0, cursor.getDouble(0), 0.0)
-                assertEquals("NONE", cursor.getString(1))
+                assertEquals("PENDING", cursor.getString(1))
             }
 
             // Room abrió y validó el esquema v21; identity_hash debe estar presente.
