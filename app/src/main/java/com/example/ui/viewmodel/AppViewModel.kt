@@ -904,6 +904,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun confirmPlatformCompensation(
+        tripId: Long,
+        amountReceived: Double,
+        confirmedNotPaid: Boolean = false,
+        onResult: ((Result<TripRecord>) -> Unit)? = null
+    ) {
+        viewModelScope.launch {
+            val result = tripRepository.confirmPlatformCompensation(
+                tripId = tripId,
+                amountReceived = amountReceived,
+                confirmedNotPaid = confirmedNotPaid
+            )
+            onResult?.invoke(result)
+        }
+    }
+
     fun updateTripWasAccepted(trip: TripRecord, wasAccepted: Boolean) {
         viewModelScope.launch {
             val updated = trip.copy(wasAccepted = wasAccepted)
