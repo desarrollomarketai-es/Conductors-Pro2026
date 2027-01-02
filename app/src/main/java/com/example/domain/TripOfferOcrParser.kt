@@ -658,7 +658,20 @@ object TripOfferOcrParser {
         val isCabifyPackage = sourcePackage.contains("cabify", ignoreCase = true)
         val isARemoPackage = sourcePackage.contains("aremo", ignoreCase = true) || sourcePackage.contains("indrive", ignoreCase = true)
 
-        // Uber Authentic Incoming Offer Indicators (incluye botones "Me interesa", "Aceptar" con UberX/Exclusivo/Radar)
+        // Uber Authentic Incoming Offer Indicators. A product card with fare and
+        // parsed trip metrics is itself reliable evidence even when Uber renders
+        // neither "Aceptar" nor "Me interesa" as readable text.
+        val hasUberProductCardMarker = listOf(
+            "uberx", "uber comfort", "uber flash", "uber moto", "uber black",
+            "uber planet", "uber priority", "uber promo", "uber taxi", "uber green"
+        ).any { lower.contains(it) }
+        val hasUberFareAmount = Regex(
+            """(?i)(?:ARS|USD|BRL|R\\$|\\$)\\s*[0-9][0-9.,]*|[0-9][0-9.,]*\\s*(?:ARS|USD|BRL)"""
+        ).containsMatchIn(text)
+        val hasCorroboratedUberProductCard =
+            isUberPackage && hasUberProductCardMarker && hasUberFareAmount &&
+                distanceKm > 0.1 && durationMins >= 1.0
+
         val hasUberAction = lower.contains("me interesa") ||
                 lower.contains("toca para aceptar") ||
                 lower.contains("toque para aceitar") ||
@@ -672,7 +685,8 @@ object TripOfferOcrParser {
                 lower.contains("solicitud de viaje") ||
                 lower.contains("viaje disponible") ||
                 lower.contains("nueva solicitud") ||
-                (lower.contains("aceptar") && (lower.contains("km") || lower.contains("min")))
+                (lower.contains("aceptar") && (lower.contains("km") || lower.contains("min"))) ||
+                hasCorroboratedUberProductCard
 
         val isUberAlert = hasUberAction && (
                 lower.contains("uberx") ||
