@@ -910,9 +910,16 @@ class UnifiedFloatingHubView(
                 viewTag = TAG_FINISH_DIALOG_CONFIRM_BTN
             ) {
                 val raw = fareInput.text?.toString()?.trim()?.replace(",", ".") ?: ""
-                val parsedFare = raw.toDoubleOrNull()?.takeIf { it >= 0.0 }
-                    ?: trip.actualCollectedFare
-                    ?: trip.grossFare.takeIf { it > 0.0 }
+                val parsedFare = if (raw.isBlank()) {
+                    preloadedValue
+                } else {
+                    raw.toDoubleOrNull()
+                }
+                if (parsedFare == null || !parsedFare.isFinite() || parsedFare < trip.grossFare) {
+                    fareInput.error = "El importe debe ser igual o mayor al ofrecido."
+                    fareInput.requestFocus()
+                    return@buildActionButton
+                }
                 tripToFinalize = null
                 onFinishOverlayVisibilityChanged(false)
                 onFinalizeTrip(trip, parsedFare)
