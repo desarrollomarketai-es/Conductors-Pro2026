@@ -111,7 +111,7 @@ class MasterStressSimulationTest {
         var restartRecoveryVerified = false
         var chainedIsolationVerified = false
 
-        val baseTime = System.currentTimeMillis() - 3_600_000L
+        val baseTime = System.currentTimeMillis() - 30_000L
         var expectedConfirmedRevenue = 0.0
 
         for (i in 1..400) {
