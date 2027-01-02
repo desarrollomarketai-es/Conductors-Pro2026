@@ -171,6 +171,7 @@ object StatsEngine {
         var completedMinutes = 0.0
         var compensationExpected = 0.0
         var compensationReceived = 0.0
+        var compensationPending = 0.0
 
         for (trip in trips) {
             if (trip.id > 0L) {
@@ -250,7 +251,11 @@ object StatsEngine {
             earnings += tripEarnings
             if (isCompleted && trip.actualCollectedFare != null) {
                 compensationExpected += (trip.grossFare - trip.actualCollectedFare).coerceAtLeast(0.0)
-                compensationReceived += trip.platformCompensationReceived.coerceAtLeast(0.0)
+                val received = trip.platformCompensationReceived.coerceAtLeast(0.0)
+                compensationReceived += received
+                if (trip.platformCompensationStatus != "NOT_PAID") {
+                    compensationPending += ((trip.grossFare - trip.actualCollectedFare) - received).coerceAtLeast(0.0)
+                }
             }
 
             val p = platformAcc[group] ?: PlatformStats(group)
@@ -310,7 +315,7 @@ object StatsEngine {
             completedMinutes = completedMinutes,
             platformCompensationExpected = compensationExpected,
             platformCompensationReceived = compensationReceived,
-            platformCompensationPending = (compensationExpected - compensationReceived).coerceAtLeast(0.0),
+            platformCompensationPending = compensationPending,
             platforms = platformAcc.values.sortedBy { it.group.ordinal },
             days = dayAcc.values.sortedBy { it.dayStart }
         )
