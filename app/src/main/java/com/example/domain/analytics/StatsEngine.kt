@@ -104,6 +104,10 @@ data class StatsSummary(
     val netProfit: Double = 0.0,
     val completedKm: Double = 0.0,
     val completedMinutes: Double = 0.0,
+    /** Diferencias de tarifa pendientes de verificar/acreditar por la plataforma. */
+    val platformCompensationExpected: Double = 0.0,
+    val platformCompensationReceived: Double = 0.0,
+    val platformCompensationPending: Double = 0.0,
     val platforms: List<PlatformStats> = emptyList(),
     val days: List<DayStats> = emptyList()
 ) {
@@ -165,6 +169,8 @@ object StatsEngine {
         var netProfit = 0.0
         var completedKm = 0.0
         var completedMinutes = 0.0
+        var compensationExpected = 0.0
+        var compensationReceived = 0.0
 
         for (trip in trips) {
             if (trip.id > 0L) {
@@ -242,6 +248,10 @@ object StatsEngine {
                 netProfit += tripNetProfit
             }
             earnings += tripEarnings
+            if (isCompleted && trip.actualCollectedFare != null) {
+                compensationExpected += (trip.grossFare - trip.actualCollectedFare).coerceAtLeast(0.0)
+                compensationReceived += trip.platformCompensationReceived.coerceAtLeast(0.0)
+            }
 
             val p = platformAcc[group] ?: PlatformStats(group)
             platformAcc[group] = p.copy(
@@ -298,6 +308,9 @@ object StatsEngine {
             netProfit = netProfit,
             completedKm = completedKm,
             completedMinutes = completedMinutes,
+            platformCompensationExpected = compensationExpected,
+            platformCompensationReceived = compensationReceived,
+            platformCompensationPending = (compensationExpected - compensationReceived).coerceAtLeast(0.0),
             platforms = platformAcc.values.sortedBy { it.group.ordinal },
             days = dayAcc.values.sortedBy { it.dayStart }
         )
