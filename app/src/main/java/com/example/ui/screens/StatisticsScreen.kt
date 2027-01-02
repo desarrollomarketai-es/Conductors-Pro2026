@@ -1257,7 +1257,7 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                                     }
                                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text(trip.platform + " · " + SimpleDateFormat("dd/MM HH:mm", Locale("es", "AR")).format(Date(trip.finalizedAt.takeIf { it > 0L } ?: trip.timestamp)), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                            Text(trip.platform + " · Viaje #" + trip.id + " · " + SimpleDateFormat("dd/MM HH:mm", Locale("es", "AR")).format(Date(trip.finalizedAt.takeIf { it > 0L } ?: trip.timestamp)), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                             Text(status, color = if (trip.platformCompensationStatus == "PAID") Color(0xFF86EFAC) else Color(0xFFFDE68A), fontSize = 11.sp)
                                         }
                                         Text(trip.origin.ifBlank { "Origen no registrado" } + " → " + trip.destination.ifBlank { "Destino no registrado" }, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
