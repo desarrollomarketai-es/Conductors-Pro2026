@@ -248,9 +248,21 @@ object TripLifecycle {
         source: String = SOURCE_COBRO
     ): TripRecord {
         val collected = actualCollectedFare.coerceAtLeast(0.0)
+        val difference = collected - trip.grossFare
+        val expectedCompensation = (-difference).coerceAtLeast(0.0)
+        val alreadyReceived = trip.platformCompensationReceived.coerceAtLeast(0.0)
+            .coerceAtMost(expectedCompensation)
+        val status = when {
+            expectedCompensation <= 0.0 -> "NONE"
+            alreadyReceived >= expectedCompensation -> "PAID"
+            alreadyReceived > 0.0 -> "PARTIAL"
+            else -> "PENDING"
+        }
         return trip.copy(
             actualCollectedFare = collected,
-            fareDifference = collected - trip.grossFare,
+            fareDifference = difference,
+            platformCompensationReceived = alreadyReceived,
+            platformCompensationStatus = status,
             stateSource = source,
             updatedAt = now
         )
