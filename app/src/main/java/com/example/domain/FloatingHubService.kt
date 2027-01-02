@@ -781,6 +781,10 @@ object UnifiedFloatingHubController {
                 // tarjeta ni limpiar el detector si la oferta ya no admite aceptación.
                 val reserved = acceptOfferViaEngine(ctx, acceptedOffer)
                 if (reserved) {
+                    // Evita que una emisión Room/Flow anterior a la aceptación,
+                    // ya encolada en mainHandler, vuelva a presentar esta instancia.
+                    // La aceptación reservada es una decisión terminal para la oferta.
+                    markSuppressed(acceptedOffer)
                     removeMatchingQueuedOffers(acceptedOffer)
                     if (pendingOffersQueue.isEmpty()) stopOfferTimer()
                     LiveOfferAssistant.clearOfferStateOnly(resetCooldown = false)
