@@ -241,4 +241,21 @@ class TripLifecycleRulesTest {
         assertEquals("PAID", paid.platformCompensationStatus)
     }
 
+    @Test
+    fun driverCanConfirmThatExpectedCompensationWasNotPaid() {
+        val trip = TripLifecycle.applyCollectedFare(
+            offered().copy(grossFare = 3000.0),
+            1000.0,
+            now = 13_000L
+        )
+        val reviewed = TripLifecycle.applyPlatformCompensation(
+            trip,
+            amountReceived = 0.0,
+            now = 14_000L,
+            confirmedNotPaid = true
+        )
+        assertEquals(0.0, reviewed.platformCompensationReceived, 0.0)
+        assertEquals("NOT_PAID", reviewed.platformCompensationStatus)
+    }
+
 }
