@@ -285,7 +285,8 @@ class TripRepository(private val db: AppDatabase) {
     /** Confirma cuánto acreditó la plataforma por una promoción/descuento. */
     suspend fun confirmPlatformCompensation(
         tripId: Long,
-        amountReceived: Double
+        amountReceived: Double,
+        confirmedNotPaid: Boolean = false
     ): Result<TripRecord> = db.withTransaction {
         if (!amountReceived.isFinite() || amountReceived < 0.0) {
             return@withTransaction Result.failure(IllegalArgumentException("Importe acreditado inválido"))
@@ -297,7 +298,9 @@ class TripRepository(private val db: AppDatabase) {
             return@withTransaction Result.failure(IllegalArgumentException("El importe supera la compensación esperada"))
         }
         val now = System.currentTimeMillis()
-        val updated = TripLifecycle.applyPlatformCompensation(row, amountReceived, now)
+        val updated = TripLifecycle.applyPlatformCompensation(
+            row, amountReceived, now, confirmedNotPaid
+        )
         dao.insertTrip(updated)
         eventDao.insert(
             TripLifecycle.event(
