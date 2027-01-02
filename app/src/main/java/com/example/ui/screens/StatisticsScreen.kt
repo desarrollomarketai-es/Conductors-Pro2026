@@ -1206,7 +1206,12 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                         val receivedTotal = periodCompensationTrips.sumOf {
                             it.platformCompensationReceived.coerceAtLeast(0.0)
                         }
-                        val pendingTotal = (expectedTotal - receivedTotal).coerceAtLeast(0.0)
+                        val pendingTotal = periodCompensationTrips
+                            .filter { it.platformCompensationStatus != "NOT_PAID" }
+                            .sumOf { ((it.grossFare - (it.actualCollectedFare ?: it.grossFare)) - it.platformCompensationReceived).coerceAtLeast(0.0) }
+                        val notPaidTotal = periodCompensationTrips
+                            .filter { it.platformCompensationStatus == "NOT_PAID" }
+                            .sumOf { (it.grossFare - (it.actualCollectedFare ?: it.grossFare)).coerceAtLeast(0.0) }
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
@@ -1235,6 +1240,9 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                                         Text("Pendiente", color = Color(0xFFBFDBFE), fontSize = 10.sp)
                                         Text(CurrencyFormatter.format(pendingTotal, config), color = Color(0xFFFDE68A), fontWeight = FontWeight.Bold)
                                     }
+                                }
+                                if (notPaidTotal > 0.0) {
+                                    Text("Confirmado no acreditado: " + CurrencyFormatter.format(notPaidTotal, config), color = Color(0xFFFCA5A5), fontSize = 11.sp)
                                 }
                                 HorizontalDivider(color = Color(0xFF334155))
                                 periodCompensationTrips.forEach { trip ->
