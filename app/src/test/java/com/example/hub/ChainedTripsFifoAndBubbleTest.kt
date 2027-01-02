@@ -214,7 +214,7 @@ class ChainedTripsFifoAndBubbleTest {
     }
 
     @Test
-    fun hubConfirmationRejectsFareBelowOfferAndKeepsTripInProgress() = runBlocking {
+    fun hubConfirmationAcceptsPassengerPaymentBelowOfferAndTracksCompensation() = runBlocking {
         val now = System.currentTimeMillis()
         val currentId = repo.saveDetectedOffer(
             TripRecord(
@@ -222,7 +222,7 @@ class ChainedTripsFifoAndBubbleTest {
                 grossFare = 4200.0,
                 origin = "Centro",
                 destination = "Palermo",
-                hubOfferId = "hub-confirm-invalid-fare",
+                hubOfferId = "hub-confirm-discounted-fare",
                 timestamp = now
             )
         )
@@ -232,9 +232,13 @@ class ChainedTripsFifoAndBubbleTest {
         val current = db.tripDao().getTripById(currentId)!!
         val result = hubEngine.finalizeTripFromHub(current, 4100.0)
 
-        assertFalse(result.success)
-        assertEquals(OfferState.EN_CURSO.name, db.tripDao().getTripById(currentId)?.state)
-        assertNull(db.tripDao().getTripById(currentId)?.actualCollectedFare)
+        assertTrue("El cobro inferior al bruto no debe bloquear la finalización", result.success)
+        val finalized = db.tripDao().getTripById(currentId)!!
+        assertEquals(OfferState.FINALIZADO.name, finalized.state)
+        assertEquals(4100.0, finalized.actualCollectedFare!!, 0.0)
+        assertEquals(-100.0, finalized.fareDifference!!, 0.0)
+        assertEquals(0.0, finalized.platformCompensationReceived, 0.0)
+        assertEquals("PENDING", finalized.platformCompensationStatus)
     }
 
     @Test

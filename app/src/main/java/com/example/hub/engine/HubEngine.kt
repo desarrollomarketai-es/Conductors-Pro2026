@@ -1029,13 +1029,14 @@ class HubEngine private constructor(context: Context) {
                 )
                 return@withLock HubTripActionResult(success = false)
             }
-            val confirmedFare = collectedFare?.takeIf {
-                it.isFinite() && it >= target.grossFare
-            } ?: run {
+            // El pago del pasajero puede ser inferior al bruto por promociones
+            // financiadas por la plataforma. La diferencia se registra como
+            // compensación pendiente; nunca debe impedir finalizar el viaje.
+            val confirmedFare = collectedFare?.takeIf { it.isFinite() && it >= 0.0 } ?: run {
                 HubTrace.mark(
                     "HUB_FINALIZE_FROM_HUD",
                     trip.offerId.ifBlank { "row:${trip.id}" },
-                    "result" to "importe_cobrado_no_confirmado_o_inferior_al_ofrecido"
+                    "result" to "importe_cobrado_no_confirmado_o_invalido"
                 )
                 return@withLock HubTripActionResult(success = false)
             }
