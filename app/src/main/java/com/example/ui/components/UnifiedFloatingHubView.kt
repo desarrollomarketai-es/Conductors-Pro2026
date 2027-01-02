@@ -916,7 +916,7 @@ class UnifiedFloatingHubView(
                     raw.toDoubleOrNull()
                 }
                 if (parsedFare == null || !parsedFare.isFinite() || parsedFare < 0.0) {
-                    fareInput.error = "Ingresá un importe válido (cero o mayor).
+                    fareInput.error = "Ingresá un importe válido (cero o mayor)." 
                     fareInput.requestFocus()
                     return@buildActionButton
                 }
