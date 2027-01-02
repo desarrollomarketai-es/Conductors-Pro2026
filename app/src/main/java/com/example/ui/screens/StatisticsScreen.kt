@@ -196,7 +196,9 @@ private fun tripsTotals(trips: List<TripRecord>): UnifiedStatsTotals {
     // Prioriza el cobro real confirmado; si no existe, usa el bruto ofrecido
     // como estimación. El desglose real vs estimado está en la tarjeta
     // "DINERO REAL VS ESTIMADO", que nunca mezcla ambos conceptos.
-    fun TripRecord.realizedOrEstimated(): Double = actualCollectedFare ?: grossFare
+    fun TripRecord.realizedOrEstimated(): Double = actualCollectedFare?.let {
+        it + platformCompensationReceived.coerceAtLeast(0.0)
+    } ?: grossFare
 
     val earn = trips.sumOf { it.realizedOrEstimated() }
     val km = trips.sumOf { it.distanceKm }
