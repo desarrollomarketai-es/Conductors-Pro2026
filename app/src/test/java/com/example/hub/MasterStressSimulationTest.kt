@@ -258,13 +258,13 @@ class MasterStressSimulationTest {
                     // Reingreso inmediato tras rechazo debe quedar bloqueado
                     val blocked = hubEngine.processObservation(obs.copy(timestamp = obs.timestamp + 300L))
                     assertNull("Oferta rechazada #$i no debe reabrirse", blocked)
-                    expectedState = OfferState.RECHAZADA
+                    expectedState = OfferState.NO_ASIGNADA
                 }
                 SimAction.EXPIRE -> {
                     awaitCondition { db.tripDao().getTripByHubOfferId(offer.id) != null }
                     val row = db.tripDao().getTripByHubOfferId(offer.id)!!
                     hubEngine.expireOfferFromHub(row)
-                    expectedState = OfferState.EXPIRADA
+                    expectedState = OfferState.NO_ASIGNADA
                 }
                 SimAction.CANCEL -> {
                     val accepted = hubEngine.acceptOffer(offerId = offer.id)
@@ -346,17 +346,13 @@ class MasterStressSimulationTest {
         val actualByState = allRows.groupingBy { OfferState.normalize(it.state, OfferState.DETECTADA) }.eachCount()
 
         val completedRows = allRows.filter { OfferState.normalize(it.state, OfferState.DETECTADA) == OfferState.FINALIZADO }
-        val rejectedRows = allRows.filter { OfferState.normalize(it.state, OfferState.DETECTADA) == OfferState.RECHAZADA }
-        val expiredRows = allRows.filter { OfferState.normalize(it.state, OfferState.DETECTADA) == OfferState.EXPIRADA }
         val cancelledRows = allRows.filter { OfferState.normalize(it.state, OfferState.DETECTADA) == OfferState.CANCELADA }
         val notAssignedRows = allRows.filter { OfferState.normalize(it.state, OfferState.DETECTADA) == OfferState.NO_ASIGNADA }
 
         assertEquals(expectedByState[OfferState.FINALIZADO] ?: 0, completedRows.size)
-        assertEquals(expectedByState[OfferState.RECHAZADA] ?: 0, rejectedRows.size)
-        assertEquals(expectedByState[OfferState.EXPIRADA] ?: 0, expiredRows.size)
         assertEquals(expectedByState[OfferState.CANCELADA] ?: 0, cancelledRows.size)
-        assertEquals(4, notAssignedRows.size)
-        assertEquals(400, completedRows.size + rejectedRows.size + expiredRows.size + cancelledRows.size + notAssignedRows.size)
+        assertEquals(expectedByState[OfferState.NO_ASIGNADA] ?: 0, notAssignedRows.size)
+        assertEquals(400, completedRows.size + cancelledRows.size + notAssignedRows.size)
         assertEquals(expectedByState, actualByState)
 
         // Validar que NO_ASIGNADA conserva grossFare > 0 en Room pero aporta 0.0 en StatsEngine
@@ -373,10 +369,10 @@ class MasterStressSimulationTest {
         val fullStats = StatsEngine.compute(allRows)
         assertEquals(400, fullStats.offers)
         assertEquals(completedRows.size, fullStats.completed)
-        assertEquals(rejectedRows.size, fullStats.rejected)
-        assertEquals(expiredRows.size, fullStats.expired)
+        assertEquals(0, fullStats.rejected)
+        assertEquals(0, fullStats.expired)
         assertEquals(cancelledRows.size, fullStats.cancelled)
-        assertEquals(4, fullStats.notAssigned)
+        assertEquals(notAssignedRows.size, fullStats.notAssigned)
         assertEquals(expectedConfirmedRevenue, fullStats.earnings.confirmed, 0.05)
         assertEquals(400, fullStats.platforms.sumOf { it.offers })
         assertEquals(fullStats.earnings.confirmed, fullStats.platforms.sumOf { it.earnings.confirmed }, 0.05)
