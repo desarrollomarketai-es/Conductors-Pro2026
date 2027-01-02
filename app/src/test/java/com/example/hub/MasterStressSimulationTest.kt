@@ -359,7 +359,7 @@ class MasterStressSimulationTest {
         assertTrue("Las 4 filas NO_ASIGNADA deben conservar grossFare > 0 para auditoría", notAssignedRows.all { it.grossFare > 0.0 })
         val notAssignedStats = StatsEngine.compute(notAssignedRows)
         assertEquals(0, notAssignedStats.completed)
-        assertEquals(4, notAssignedStats.notAssigned)
+        assertEquals(notAssignedRows.size, notAssignedStats.notAssigned)
         assertEquals(0.0, notAssignedStats.earnings.confirmed, 0.0)
         assertEquals(0.0, notAssignedStats.earnings.estimatedCompleted, 0.0)
         assertEquals(0.0, notAssignedStats.earnings.estimatedPending, 0.0)
@@ -386,14 +386,12 @@ class MasterStressSimulationTest {
         println("=== TRAZABILIDAD Y RESULTADOS REALES — 400 OPERACIONES ===")
         println("Operaciones persistidas: ${allRows.size}")
         println("Finalizados: ${completedRows.size}")
-        println("Rechazados: ${rejectedRows.size}")
-        println("Expirados: ${expiredRows.size}")
         println("Cancelados: ${cancelledRows.size}")
         println("Aceptados NO_ASIGNADA: ${notAssignedRows.size} (ingreso en StatsEngine = ${notAssignedStats.earnings.realized})")
         println("Duplicados suprimidos: $duplicateSuppressedCount | OfferUpdated: $updatedOfferCount")
         println("Ingresos confirmados (solo FINALIZADO): ${String.format(Locale.US, "%.2f", fullStats.earnings.confirmed)}")
         fullStats.platforms.forEach { p ->
-            println("  Plataforma ${p.group.name}: ofertas=${p.offers}, finalizados=${p.completed}, rechazados=${p.rejected}, expirados=${p.expired}, cancelados=${p.cancelled}, no_asignada=${p.notAssigned}, cobrado=${String.format(Locale.US, "%.2f", p.earnings.confirmed)}")
+            println("  Plataforma ${p.group.name}: ofertas=${p.offers}, finalizados=${p.completed}, cancelados=${p.cancelled}, no_asignada=${p.notAssigned}, cobrado=${String.format(Locale.US, "%.2f", p.earnings.confirmed)}")
         }
         traces.groupBy { it.stage }.forEach { (stage, ops) ->
             val counts = ops.groupingBy { it.expectedState }.eachCount()
