@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.model.PlatformType
+import com.example.domain.AppFilterGuard
 import com.example.domain.TripOfferOcrParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
