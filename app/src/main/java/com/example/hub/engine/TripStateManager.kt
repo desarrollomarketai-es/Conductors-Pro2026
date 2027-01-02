@@ -40,6 +40,11 @@ object TripStateManager {
     }
 
     fun transition(from: OfferState, to: OfferState): OfferState {
+        // Callbacks históricos de rechazo/vencimiento no pueden degradar una oferta aceptada.
+        if ((to == OfferState.RECHAZADA || to == OfferState.EXPIRADA) &&
+            from.countsAsAccepted()
+        ) return from
+
         val canonicalTarget = when (to) {
             OfferState.RECHAZADA, OfferState.EXPIRADA -> OfferState.NO_ASIGNADA
             else -> to
