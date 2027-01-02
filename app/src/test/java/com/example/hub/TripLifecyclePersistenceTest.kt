@@ -97,8 +97,8 @@ class TripLifecyclePersistenceTest {
         val rejected = TripIntegrity.rejected(stored, 1_001_000L)
 
         assertEquals(9L, rejected.id)
-        assertEquals("RECHAZADA", rejected.offerState)
-        assertEquals("RECHAZADA", rejected.state)
+        assertEquals("NO_ASIGNADA", rejected.offerState)
+        assertEquals("NO_ASIGNADA", rejected.state)
         assertFalse(rejected.wasAccepted)
         assertEquals(4500.0, rejected.grossFare, 0.0)
     }
