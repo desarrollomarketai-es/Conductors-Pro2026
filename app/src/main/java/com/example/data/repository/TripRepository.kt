@@ -282,6 +282,38 @@ class TripRepository(private val db: AppDatabase) {
         Result.success(TripTransitionResult(updated.copy(id = id), event, corrected = false))
     }
 
+    /** Confirma cuánto acreditó la plataforma por una promoción/descuento. */
+    suspend fun confirmPlatformCompensation(
+        tripId: Long,
+        amountReceived: Double
+    ): Result<TripRecord> = db.withTransaction {
+        if (!amountReceived.isFinite() || amountReceived < 0.0) {
+            return@withTransaction Result.failure(IllegalArgumentException("Importe acreditado inválido"))
+        }
+        val row = dao.getTripById(tripId)
+            ?: return@withTransaction Result.failure(IllegalArgumentException("Viaje no encontrado"))
+        val expected = (row.grossFare - (row.actualCollectedFare ?: row.grossFare)).coerceAtLeast(0.0)
+        if (expected <= 0.0 || amountReceived > expected) {
+            return@withTransaction Result.failure(IllegalArgumentException("El importe supera la compensación esperada"))
+        }
+        val now = System.currentTimeMillis()
+        val updated = TripLifecycle.applyPlatformCompensation(row, amountReceived, now)
+        dao.insertTrip(updated)
+        eventDao.insert(
+            TripLifecycle.event(
+                tripId = row.id,
+                fromState = row.state,
+                toState = row.state,
+                now = now,
+                source = TripLifecycle.SOURCE_COBRO,
+                actor = TripLifecycle.ACTOR_DRIVER,
+                isManual = true,
+                note = "Compensación de plataforma registrada: $amountReceived / $expected"
+            )
+        )
+        Result.success(updated)
+    }
+
     fun stateEvents(tripId: Long) = eventDao.getForTrip(tripId)
 
     suspend fun stateEventsList(tripId: Long): List<TripStateEvent> = eventDao.getForTripList(tripId)
