@@ -463,8 +463,20 @@ object AppFilterGuard {
         val isCabifyPackage = sourcePackage.contains("cabify", ignoreCase = true)
         val isInDrivePackage = sourcePackage.contains("indrive", ignoreCase = true)
 
-        // Uber Authentic Incoming Offer Markers - Must have genuine incoming offer action or card context
-        val hasUberAction = lower.contains("me interesa") ||
+        // Uber may expose a complete request card without rendering a textual Accept action
+        // or a destination. A product/service label is a card marker only when fare and
+        // explicit trip metrics are also present; this avoids treating map labels as offers.
+        val hasUberProductCardMarker = listOf(
+            "uberx", "uber comfort", "uber flash", "uber moto", "uber black",
+            "uber planet", "uber priority", "uber promo", "uber taxi", "uber green"
+        ).any { lower.contains(it) }
+        val hasFareAmount = Regex(
+            """(?i)(?:ARS|USD|BRL|R\\$|\\$)\\s*[0-9][0-9.,]*|[0-9][0-9.,]*\\s*(?:ARS|USD|BRL)"""
+        ).containsMatchIn(text)
+
+        // Uber Authentic Incoming Offer Markers - explicit actions or a corroborated request card
+        val hasUberAction = (hasUberProductCardMarker && hasExplicitTripMetrics && hasFareAmount) ||
+                lower.contains("me interesa") ||
                 lower.contains("toca para aceptar") ||
                 lower.contains("toque para aceitar") ||
                 lower.contains("desliza para aceptar") ||
