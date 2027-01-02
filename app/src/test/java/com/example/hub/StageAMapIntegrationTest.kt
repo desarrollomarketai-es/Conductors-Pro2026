@@ -245,8 +245,11 @@ class StageAMapIntegrationTest {
             tripFilter = TripFilter(period = StatsPeriod.WEEK, platforms = setOf(PlatformGroup.UBER)),
             advancedFilter = MapAdvancedFilter()
         )
-        assertEquals(listOf(10L), uberWeek.trips.map { it.id })
-        assertEquals(setOf(10L), uberWeek.historicalRoutePoints.map { it.tripId }.toSet())
+        val expectedUberWeekIds = setOf(10L) + if (
+            hasEarlierDayThisMonth && monthStart + dayMs >= now - 7L * dayMs
+        ) setOf(12L) else emptySet()
+        assertEquals(expectedUberWeekIds, uberWeek.trips.map { it.id }.toSet())
+        assertEquals(expectedUberWeekIds, uberWeek.historicalRoutePoints.map { it.tripId }.toSet())
 
         // Filtro: MONTH incluye viajes del mes calendario actual y excluye 60 días
         val monthAll = SmartMapStyleProvider.filterTripsAndRoutes(
