@@ -349,6 +349,7 @@ object AppFilterGuard {
                 Regex("""(?i)\b\d+\s*min(?:uto|utos|s)?\b""").containsMatchIn(lower)
 
         val hasActiveIncomingOfferAction = hasExplicitTripMetrics ||
+                lower.contains("me interesa") ||
                 lower.contains("toca para aceptar") ||
                 lower.contains("toque para aceitar") ||
                 lower.contains("desliza para aceptar") ||
@@ -449,7 +450,8 @@ object AppFilterGuard {
         val hasSurgeMapPins = lower.contains("+ars") || lower.contains("+$") || lower.contains("+ $") ||
                 lower.contains("+usd") || lower.contains("+r$") ||
                 lower.contains("alta demanda") || lower.contains("demanda alta")
-        val hasOfferAction = lower.contains("toca para aceptar") || lower.contains("toque para aceitar") ||
+        val hasOfferAction = lower.contains("me interesa") ||
+                lower.contains("toca para aceptar") || lower.contains("toque para aceitar") ||
                 lower.contains("desliza para aceptar") || lower.contains("deslize para aceitar") ||
                 lower.contains("solicitud de viaje") || lower.contains("viaje disponible") ||
                 lower.contains("nueva solicitud") || lower.contains("oferta del pasajero") ||
