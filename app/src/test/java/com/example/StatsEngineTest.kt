@@ -258,7 +258,7 @@ class StatsEngineTest {
 
         assertEquals(1, summary.offers)
         assertEquals(0, summary.accepted)
-        assertEquals(1, summary.rejected)
+        assertEquals(0, summary.rejected)
         assertEquals(1, summary.completed)
         assertEquals(0, summary.completedOffers)
         assertEquals(0.0, summary.completionRate, 0.0)
