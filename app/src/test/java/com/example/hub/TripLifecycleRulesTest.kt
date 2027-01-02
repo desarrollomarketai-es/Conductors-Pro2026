@@ -225,4 +225,20 @@ class TripLifecycleRulesTest {
     }
 
 
+    @Test
+    fun platformCompensationCanBeRecordedPartiallyOrFully() {
+        val trip = TripLifecycle.applyCollectedFare(
+            offered().copy(grossFare = 3000.0),
+            1000.0,
+            now = 10_000L
+        )
+        val partial = TripLifecycle.applyPlatformCompensation(trip, 1000.0, now = 11_000L)
+        assertEquals(1000.0, partial.platformCompensationReceived, 0.0)
+        assertEquals("PARTIAL", partial.platformCompensationStatus)
+
+        val paid = TripLifecycle.applyPlatformCompensation(trip, 2000.0, now = 12_000L)
+        assertEquals(2000.0, paid.platformCompensationReceived, 0.0)
+        assertEquals("PAID", paid.platformCompensationStatus)
+    }
+
 }
