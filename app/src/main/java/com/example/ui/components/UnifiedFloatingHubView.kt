@@ -879,6 +879,47 @@ class UnifiedFloatingHubView(
         }
         card.addView(fareInput)
 
+        val farePreview = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setPadding(dp(2), 0, dp(2), dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        fun refreshFarePreview(rawValue: String) {
+            val amount = rawValue.trim().replace(",", ".").toDoubleOrNull()
+            if (amount == null || !amount.isFinite() || amount < 0.0) {
+                farePreview.text = "Ingresá cuánto pagó el pasajero."
+                farePreview.setTextColor(Color.parseColor("#94A3B8"))
+                return
+            }
+            val difference = amount - trip.grossFare
+            when {
+                difference > 0.0 -> {
+                    farePreview.text = "Propina: +${CurrencyFormatter.format(difference, currentConfig)}"
+                    farePreview.setTextColor(Color.parseColor("#86EFAC"))
+                }
+                difference < 0.0 -> {
+                    farePreview.text = "Compensación de plataforma por verificar: ${CurrencyFormatter.format(-difference, currentConfig)}"
+                    farePreview.setTextColor(Color.parseColor("#FDE68A"))
+                }
+                else -> {
+                    farePreview.text = "Sin diferencia respecto del importe ofrecido."
+                    farePreview.setTextColor(Color.parseColor("#94A3B8"))
+                }
+            }
+        }
+        refreshFarePreview(fareInput.text?.toString().orEmpty())
+        fareInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                refreshFarePreview(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
+        card.addView(farePreview)
+
         val btnRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
