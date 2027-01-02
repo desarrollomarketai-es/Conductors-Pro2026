@@ -95,7 +95,7 @@ class ChainedTripsFifoAndBubbleTest {
     }
 
     @Test
-    fun finishingUberPromotesUberQueueEvenWhileDiDiTripIsInProgress() = runBlocking {
+    fun finishingUberDoesNotPromoteQueueWhileAnyPlatformTripIsInProgress() = runBlocking {
         val now = System.currentTimeMillis()
         val uberCurrentId = repo.saveDetectedOffer(
             TripRecord(
@@ -143,8 +143,10 @@ class ChainedTripsFifoAndBubbleTest {
         assertTrue(result.success)
         assertFalse(result.partial)
         assertEquals(OfferState.FINALIZADO.name, db.tripDao().getTripById(uberCurrentId)?.state)
+        // Un viaje EN_CURSO de cualquier plataforma bloquea la promoción global.
+        // La cola Uber permanece ACTIVO hasta que finalice el viaje DiDi.
         assertEquals(
-            OfferState.EN_CURSO.name,
+            OfferState.ACTIVO.name,
             db.tripDao().getTripById(uberQueuedId)?.state
         )
         assertEquals(
