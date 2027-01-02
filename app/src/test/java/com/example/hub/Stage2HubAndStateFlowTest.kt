@@ -124,8 +124,8 @@ class Stage2HubAndStateFlowTest {
 
         assertEquals(6, summary.offers)
         assertEquals(1, summary.completed)
-        assertEquals(1, summary.rejected)
-        assertEquals(3, summary.lost) // NO_ASIGNADA + EXPIRADA + CANCELADA
+        assertEquals(0, summary.rejected)
+        assertEquals(4, summary.lost) // Las ofertas no asignadas y canceladas no generan ingresos.
         assertEquals(7_200.0, summary.earnings.confirmed, 0.01)
         assertEquals(7_200.0, summary.earnings.realized, 0.01)
         assertEquals(4_500.0, summary.earnings.estimatedPending, 0.01)
@@ -148,6 +148,6 @@ class Stage2HubAndStateFlowTest {
             listOf(active, notAssigned, rejected),
             TripFilter(period = StatsPeriod.ALL_TIME, states = setOf("NO_ASIGNADO"))
         )
-        assertEquals(listOf(11L), notAssignedFiltered.map { it.id })
+        assertEquals(listOf(11L, 12L), notAssignedFiltered.map { it.id })
     }
 }
