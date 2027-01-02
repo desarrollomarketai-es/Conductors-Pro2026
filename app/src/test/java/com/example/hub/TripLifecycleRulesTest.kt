@@ -200,4 +200,29 @@ class TripLifecycleRulesTest {
         assertEquals(0.0, sumConfirmedCollectedFares(listOf(null, null)), 0.0)
     }
 
+    @Test
+    fun discountedPassengerPaymentCreatesExpectedPlatformCompensation() {
+        val trip = offered().copy(grossFare = 3000.0)
+        val finished = TripLifecycle.applyCollectedFare(trip, 1000.0, now = 8_000L)
+
+        assertEquals(1000.0, finished.actualCollectedFare!!, 0.0)
+        assertEquals(-2000.0, finished.fareDifference!!, 0.0)
+        assertEquals(0.0, finished.platformCompensationReceived, 0.0)
+        assertEquals("PENDING", finished.platformCompensationStatus)
+    }
+
+    @Test
+    fun higherPassengerPaymentRemainsTipAndDoesNotCreateCompensation() {
+        val finished = TripLifecycle.applyCollectedFare(
+            offered().copy(grossFare = 3000.0),
+            3500.0,
+            now = 9_000L
+        )
+
+        assertEquals(500.0, finished.fareDifference!!, 0.0)
+        assertEquals("NONE", finished.platformCompensationStatus)
+        assertEquals(0.0, finished.platformCompensationReceived, 0.0)
+    }
+
+
 }
