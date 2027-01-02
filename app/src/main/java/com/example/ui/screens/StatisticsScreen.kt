@@ -315,6 +315,8 @@ fun StatisticsScreen(viewModel: AppViewModel) {
     var showClearOcrDialog by remember { mutableStateOf(false) }
     var shiftToEdit by remember { mutableStateOf<DailyShiftSummary?>(null) }
     var shiftToDelete by remember { mutableStateOf<DailyShiftSummary?>(null) }
+    var compensationTripToReview by remember { mutableStateOf<TripRecord?>(null) }
+    var compensationAmountInput by remember { mutableStateOf("") }
     var customShiftDateEpoch by remember { mutableStateOf<Long?>(null) }
     var customShiftDateFormatted by remember { mutableStateOf<String?>(null) }
     var customStartEpoch by remember { mutableStateOf<Long?>(null) }
@@ -337,6 +339,13 @@ fun StatisticsScreen(viewModel: AppViewModel) {
     }
 
     // Aceptados/asignados/en curso: ingresos estimados, todavía no confirmados.
+    val periodCompensationTrips = remember(periodAcceptedTrips) {
+        periodAcceptedTrips.filter {
+            val paid = it.actualCollectedFare
+            paid != null && it.grossFare > paid && it.platformCompensationStatus != "NONE"
+        }.sortedByDescending { it.finalizedAt.takeIf { value -> value > 0L } ?: it.timestamp }
+    }
+
     val periodPendingTrips = remember(trips, periodRange) {
         trips.filter {
             com.example.hub.engine.TripLifecycle.isActive(it.state) &&
@@ -1186,6 +1195,77 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                     }
                 }
             } else {
+                // Ajustes por promociones/descuentos, separados de ingresos y propinas.
+                if (periodCompensationTrips.isNotEmpty()) {
+                    item {
+                        val expectedTotal = periodCompensationTrips.sumOf {
+                            (it.grossFare - (it.actualCollectedFare ?: it.grossFare)).coerceAtLeast(0.0)
+                        }
+                        val receivedTotal = periodCompensationTrips.sumOf {
+                            it.platformCompensationReceived.coerceAtLeast(0.0)
+                        }
+                        val pendingTotal = (expectedTotal - receivedTotal).coerceAtLeast(0.0)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF172554)),
+                            border = BorderStroke(1.dp, Color(0xFF2563EB))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("AJUSTES DE PLATAFORMA", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(
+                                    "Diferencias por promociones o descuentos. No se suman a tus ingresos hasta confirmar la acreditación.",
+                                    color = Color(0xFFBFDBFE), fontSize = 12.sp
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Esperado", color = Color(0xFFBFDBFE), fontSize = 10.sp)
+                                        Text(CurrencyFormatter.format(expectedTotal, config), color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Acreditado", color = Color(0xFFBFDBFE), fontSize = 10.sp)
+                                        Text(CurrencyFormatter.format(receivedTotal, config), color = Color(0xFF86EFAC), fontWeight = FontWeight.Bold)
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Pendiente", color = Color(0xFFBFDBFE), fontSize = 10.sp)
+                                        Text(CurrencyFormatter.format(pendingTotal, config), color = Color(0xFFFDE68A), fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                HorizontalDivider(color = Color(0xFF334155))
+                                periodCompensationTrips.forEach { trip ->
+                                    val expected = (trip.grossFare - (trip.actualCollectedFare ?: trip.grossFare)).coerceAtLeast(0.0)
+                                    val received = trip.platformCompensationReceived.coerceAtLeast(0.0)
+                                    val remaining = (expected - received).coerceAtLeast(0.0)
+                                    val status = when (trip.platformCompensationStatus) {
+                                        "PAID" -> "Acreditada"
+                                        "PARTIAL" -> "Parcial"
+                                        "NOT_PAID" -> "No acreditada"
+                                        else -> "Pendiente de verificar"
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text(trip.platform + " · " + SimpleDateFormat("dd/MM HH:mm", Locale("es", "AR")).format(Date(trip.finalizedAt.takeIf { it > 0L } ?: trip.timestamp)), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                            Text(status, color = if (trip.platformCompensationStatus == "PAID") Color(0xFF86EFAC) else Color(0xFFFDE68A), fontSize = 11.sp)
+                                        }
+                                        Text(trip.origin.ifBlank { "Origen no registrado" } + " → " + trip.destination.ifBlank { "Destino no registrado" }, color = Color(0xFFCBD5E1), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("Ofrecido " + CurrencyFormatter.format(trip.grossFare, config) + " · Pasajero " + CurrencyFormatter.format(trip.actualCollectedFare ?: 0.0, config), color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Esperado " + CurrencyFormatter.format(expected, config) + " · Falta " + CurrencyFormatter.format(remaining, config), color = Color(0xFFFDE68A), fontSize = 11.sp)
+                                            TextButton(onClick = {
+                                                compensationTripToReview = trip
+                                                compensationAmountInput = received.toString()
+                                            }) { Text("Revisar", color = Color(0xFF93C5FD)) }
+                                        }
+                                    }
+                                    if (trip.id != periodCompensationTrips.last().id) HorizontalDivider(color = Color(0xFF334155))
+                                }
+                            }
+                        }
+                    }
+                }
                 // Financial Goal Card with Visual Progress Bar
                 item {
                     if (config.financialGoalEnabled) {
@@ -2111,6 +2191,67 @@ fun StatisticsScreen(viewModel: AppViewModel) {
                 ).show()
             },
             onDismissRequest = { showGoalDialog = false }
+        )
+    }
+
+    if (compensationTripToReview != null) {
+        val trip = compensationTripToReview!!
+        val expected = (trip.grossFare - (trip.actualCollectedFare ?: trip.grossFare)).coerceAtLeast(0.0)
+        val remaining = (expected - trip.platformCompensationReceived).coerceAtLeast(0.0)
+        AlertDialog(
+            onDismissRequest = { compensationTripToReview = null },
+            title = { Text("Verificar compensación de " + trip.platform, color = Color.White, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Ofrecido: " + CurrencyFormatter.format(trip.grossFare, config), color = Color(0xFFCBD5E1))
+                    Text("Pagado por pasajero: " + CurrencyFormatter.format(trip.actualCollectedFare ?: 0.0, config), color = Color(0xFFCBD5E1))
+                    Text("Compensación esperada: " + CurrencyFormatter.format(expected, config), color = Color(0xFFCBD5E1))
+                    Text("Ya acreditado: " + CurrencyFormatter.format(trip.platformCompensationReceived, config), color = Color(0xFF86EFAC))
+                    OutlinedTextField(
+                        value = compensationAmountInput,
+                        onValueChange = { compensationAmountInput = it },
+                        label = { Text("Total acreditado por la plataforma") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    Text("Máximo esperado: " + CurrencyFormatter.format(expected, config) + " · Pendiente actual: " + CurrencyFormatter.format(remaining, config), color = Color(0xFF94A3B8), fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val amount = compensationAmountInput.trim().replace(",", ".").toDoubleOrNull()
+                    if (amount == null || !amount.isFinite() || amount < 0.0 || amount > expected) {
+                        Toast.makeText(context, "Ingresá un total acreditado válido, hasta " + CurrencyFormatter.format(expected, config) + ".", Toast.LENGTH_LONG).show()
+                    } else {
+                        viewModel.confirmPlatformCompensation(trip.id, amount) { result ->
+                            result.onSuccess {
+                                Toast.makeText(context, "Acreditación registrada.", Toast.LENGTH_SHORT).show()
+                            }.onFailure {
+                                Toast.makeText(context, it.message ?: "No se pudo registrar.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        compensationTripToReview = null
+                    }
+                }) { Text("Guardar acreditación") }
+            },
+            dismissButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (trip.platformCompensationReceived <= 0.0) {
+                        TextButton(onClick = {
+                            viewModel.confirmPlatformCompensation(trip.id, 0.0, confirmedNotPaid = true) { result ->
+                                result.onSuccess {
+                                    Toast.makeText(context, "Viaje marcado como no acreditado.", Toast.LENGTH_SHORT).show()
+                                }.onFailure {
+                                    Toast.makeText(context, it.message ?: "No se pudo actualizar.", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            compensationTripToReview = null
+                        }) { Text("No acreditado", color = Color(0xFFFCA5A5)) }
+                    }
+                    TextButton(onClick = { compensationTripToReview = null }) { Text("Cancelar", color = Color(0xFFCBD5E1)) }
+                }
+            },
+            containerColor = Color(0xFF1E293B)
         )
     }
 
