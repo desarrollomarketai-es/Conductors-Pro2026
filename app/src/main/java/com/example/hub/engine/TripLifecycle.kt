@@ -285,7 +285,8 @@ object TripLifecycle {
     fun applyPlatformCompensation(
         trip: TripRecord,
         amountReceived: Double,
-        now: Long = System.currentTimeMillis()
+        now: Long = System.currentTimeMillis(),
+        confirmedNotPaid: Boolean = false
     ): TripRecord {
         val expected = ((trip.grossFare - (trip.actualCollectedFare ?: trip.grossFare)).coerceAtLeast(0.0))
         val received = amountReceived.coerceAtLeast(0.0).coerceAtMost(expected)
@@ -293,6 +294,7 @@ object TripLifecycle {
             expected <= 0.0 -> "NONE"
             received >= expected -> "PAID"
             received > 0.0 -> "PARTIAL"
+            confirmedNotPaid -> "NOT_PAID"
             else -> "PENDING"
         }
         return trip.copy(
