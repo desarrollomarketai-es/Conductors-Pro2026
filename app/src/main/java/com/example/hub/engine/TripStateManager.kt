@@ -45,11 +45,15 @@ object TripStateManager {
             from.countsAsAccepted()
         ) return from
 
+        val canonicalFrom = when (from) {
+            OfferState.RECHAZADA, OfferState.EXPIRADA -> OfferState.NO_ASIGNADA
+            else -> from
+        }
         val canonicalTarget = when (to) {
             OfferState.RECHAZADA, OfferState.EXPIRADA -> OfferState.NO_ASIGNADA
             else -> to
         }
-        return if (canTransition(from, canonicalTarget)) canonicalTarget else from
+        return if (canTransition(canonicalFrom, canonicalTarget)) canonicalTarget else canonicalFrom
     }
 
     /**
