@@ -85,6 +85,12 @@ data class TripRecord(
     val actualCollectedFare: Double? = null,
     /** `actualCollectedFare - grossFare`; `null` mientras no haya importe cobrado confirmado. */
     val fareDifference: Double? = null,
+    /** Compensación de plataforma efectivamente acreditada; admite pagos parciales. */
+    @ColumnInfo(defaultValue = "0.0")
+    val platformCompensationReceived: Double = 0.0,
+    /** NONE, PENDING, PARTIAL, PAID o NOT_PAID. */
+    @ColumnInfo(defaultValue = "'NONE'")
+    val platformCompensationStatus: String = "NONE",
     @ColumnInfo(defaultValue = "0")
     val isManual: Boolean = false,
     @ColumnInfo(defaultValue = "''")
