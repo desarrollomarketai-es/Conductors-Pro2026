@@ -939,10 +939,9 @@ class HubEngine private constructor(context: Context) {
     }
 
     /**
-     * Transiciona pasivamente de ACTIVO (ASIGNADO) a EN_CURSO el primer viaje
-     * en cola FIFO para la plataforma indicada, siempre que:
-     * - No exista ya otro viaje EN_CURSO en esa misma plataforma.
-     * - La señal de navegación sea posterior a la última finalización registrada.
+     * Transiciona pasivamente a EN_CURSO únicamente el primer viaje de la cola
+     * FIFO global. Una señal de otra plataforma nunca puede iniciar un segundo
+     * HUB 2 mientras exista un viaje EN_CURSO.
      */
     suspend fun markFirstAssignedTripInProgress(
         platform: HubPlatform,
@@ -963,21 +962,21 @@ class HubEngine private constructor(context: Context) {
         return dbWriteMutex.withLock {
             try {
                 val orderedActive = TripLifecycle.activeTrips(db.getActiveTripRows())
-                    .filter { HubPlatform.fromString(it.platform) == platform }
-                val hasEnCurso = orderedActive.any {
-                    OfferState.normalize(it.state, OfferState.ACTIVO) == OfferState.EN_CURSO
-                }
-                if (hasEnCurso) return@withLock false
-                val assignedRows = orderedActive.filter {
-                    OfferState.normalize(it.state, OfferState.ACTIVO) == OfferState.ACTIVO
-                }
-                val nextAssigned = when {
-                    tripId != null && tripId > 0L -> assignedRows.firstOrNull { it.id == tripId }
-                    !offerRef.isNullOrBlank() -> assignedRows.firstOrNull {
-                        it.hubOfferId == offerRef || it.offerId == offerRef
+                // Un solo viaje EN_CURSO en toda la aplicación, no uno por plataforma.
+                if (orderedActive.any {
+                        OfferState.normalize(it.state, OfferState.ACTIVO) == OfferState.EN_CURSO
                     }
-                    else -> assignedRows.firstOrNull() // FIFO explícito cuando la plataforma no aporta ID.
+                ) return@withLock false
+                val nextAssigned = orderedActive.firstOrNull {
+                    OfferState.normalize(it.state, OfferState.ACTIVO) == OfferState.ACTIVO
                 } ?: return@withLock false
+                // La señal solo puede iniciar la cabeza FIFO y debe corresponder
+                // a la plataforma que realmente emitió la evidencia de navegación.
+                if (HubPlatform.fromString(nextAssigned.platform) != platform) return@withLock false
+                if (tripId != null && tripId > 0L && nextAssigned.id != tripId) return@withLock false
+                if (!offerRef.isNullOrBlank() &&
+                    nextAssigned.hubOfferId != offerRef && nextAssigned.offerId != offerRef
+                ) return@withLock false
                 val offerRef = nextAssigned.hubOfferId.ifBlank { nextAssigned.offerId }
                 val started = db.markOfferStartedByIdOrRow(offerRef, nextAssigned.id)
                 if (started) {
@@ -1066,19 +1065,14 @@ class HubEngine private constructor(context: Context) {
                 CaptureDispatcher.recordTripFinished(platform, System.currentTimeMillis())
             }
 
-            // Promover FIFO solo después de confirmar en Room el cierre del viaje actual.
+            // Promover la cabeza de la cola FIFO GLOBAL solo después de confirmar
+            // en Room el cierre del único viaje EN_CURSO de la aplicación.
             val remainingRows = db.getActiveTripRows()
-            // Cada plataforma mantiene su propio viaje en curso y su propia cola FIFO.
-            // Una carrera activa de DiDi/Cabify no debe bloquear Uber ni viceversa.
-            // Si no podemos resolver la plataforma de origen, no promovemos otra plataforma.
-            val samePlatformRows = platform?.let { requestedPlatform ->
-                remainingRows.filter { HubPlatform.fromString(it.platform) == requestedPlatform }
-            }.orEmpty()
-            val hasTripInProgress = samePlatformRows.any {
+            val hasTripInProgress = remainingRows.any {
                 TripLifecycle.normalizeState(it.state) == OfferState.EN_CURSO
             }
             if (!hasTripInProgress) {
-                val nextQueued = TripLifecycle.activeTrips(samePlatformRows).firstOrNull {
+                val nextQueued = TripLifecycle.activeTrips(remainingRows).firstOrNull {
                     TripLifecycle.normalizeState(it.state) == OfferState.ACTIVO
                 }
                 if (nextQueued != null) {
