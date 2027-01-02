@@ -211,7 +211,7 @@ object StatsEngine {
                 isCompleted -> {
                     val collected = trip.actualCollectedFare
                     if (collected != null) {
-                        EarningsSplit(confirmed = collected.coerceAtLeast(0.0))
+                        EarningsSplit(confirmed = collected.coerceAtLeast(0.0) + trip.platformCompensationReceived.coerceAtLeast(0.0))
                     } else {
                         EarningsSplit(
                             estimatedCompleted = trip.grossFare.coerceAtLeast(0.0)
