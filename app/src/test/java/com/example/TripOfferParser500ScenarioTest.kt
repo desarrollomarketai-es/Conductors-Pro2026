@@ -23,6 +23,8 @@ class TripOfferParser500ScenarioTest {
     private fun fixture(index: Int): Fixture {
         val platformIndex = (index - 1) % 3
         val fare = 3_000 + (index * 37 % 7_000)
+        // Formato argentino realista: separador de miles con punto.
+        val formattedFare = "%,d".format(java.util.Locale.US, fare).replace(",", ".")
         val origin = if (index % 4 == 0) "San Miguel" else "Av. Presidente Perón $index, San Miguel, Buenos Aires"
         val destination = when (index % 3) {
             0 -> null
