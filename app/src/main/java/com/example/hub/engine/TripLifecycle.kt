@@ -218,6 +218,17 @@ object TripLifecycle {
             trip.actualCollectedFare
         }
         val difference = collected?.let { it - trip.grossFare } ?: trip.fareDifference
+        val expectedCompensation = difference?.let { (-it).coerceAtLeast(0.0) }
+        val receivedCompensation = if (expectedCompensation != null) {
+            trip.platformCompensationReceived.coerceAtLeast(0.0).coerceAtMost(expectedCompensation)
+        } else trip.platformCompensationReceived
+        val compensationStatus = when {
+            expectedCompensation == null -> trip.platformCompensationStatus
+            expectedCompensation <= 0.0 -> "NONE"
+            receivedCompensation >= expectedCompensation -> "PAID"
+            receivedCompensation > 0.0 -> "PARTIAL"
+            else -> "PENDING"
+        }
 
         return trip.copy(
             // El importe ofrecido es inmutable.
@@ -228,6 +239,8 @@ object TripLifecycle {
             acceptedFare = if (accepted && trip.acceptedFare <= 0.0) trip.grossFare else trip.acceptedFare,
             actualCollectedFare = collected,
             fareDifference = difference,
+            platformCompensationReceived = receivedCompensation,
+            platformCompensationStatus = compensationStatus,
             assignedAt = if ((canonicalState == OfferState.ACTIVO || canonicalState == OfferState.EN_CURSO) && trip.assignedAt == 0L) now else trip.assignedAt,
             finalizedAt = if (canonicalState == OfferState.FINALIZADO) now else trip.finalizedAt,
             notAssignedAt = if (canonicalState == OfferState.NO_ASIGNADA) now else trip.notAssignedAt,
