@@ -34,14 +34,14 @@ import java.util.Random
  * Prueba integral determinista de 400 operaciones intercaladas entre Uber, DiDi y Cabify.
  *
  * Verifica:
- * - Demanda baja (1–80), media (81–200) y alta (201–400).
+ * - Demanda baja (1–100), media (101–250) y alta (251–500).
  * - Deduplicación real (incluidos duplicados exactos y externalOfferId).
  * - Actualización de oferta (`OfferUpdated`) sin duplicar viajes.
  * - Rechazos bloqueados tras rechazar y persistentes tras reinicio simulado.
  * - Viajes encadenados: aceptar B no finaliza ni reemplaza A.
  * - Distinción semántica entre ACCEPTED_IN_HUB, EXTERNALLY_ASSIGNED e IN_PROGRESS.
- * - 4 casos explícitos de NO_ASIGNADA con grossFare > 0 en Room e ingreso = 0.0 en StatsEngine.
- * - Trazabilidad individual de las 400 operaciones y verificación determinista en Room.
+ * - 6 casos explícitos de NO_ASIGNADA con grossFare > 0 en Room e ingreso = 0.0 en StatsEngine.
+ * - Trazabilidad individual de las 500 operaciones y verificación determinista en Room.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
