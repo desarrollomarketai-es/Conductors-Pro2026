@@ -281,6 +281,28 @@ object TripLifecycle {
         )
     }
 
+    /** Registra una acreditación total o parcial de la plataforma. */
+    fun applyPlatformCompensation(
+        trip: TripRecord,
+        amountReceived: Double,
+        now: Long = System.currentTimeMillis()
+    ): TripRecord {
+        val expected = ((trip.grossFare - (trip.actualCollectedFare ?: trip.grossFare)).coerceAtLeast(0.0))
+        val received = amountReceived.coerceAtLeast(0.0).coerceAtMost(expected)
+        val status = when {
+            expected <= 0.0 -> "NONE"
+            received >= expected -> "PAID"
+            received > 0.0 -> "PARTIAL"
+            else -> "PENDING"
+        }
+        return trip.copy(
+            platformCompensationReceived = received,
+            platformCompensationStatus = status,
+            stateSource = SOURCE_COBRO,
+            updatedAt = now
+        )
+    }
+
     fun event(
         tripId: Long,
         fromState: String,
