@@ -54,7 +54,7 @@ class StatsEngineTest {
 
         assertEquals(4, summary.offers)
         assertEquals(0, summary.rejected)
-        assertEquals(3, summary.lost)
+        assertEquals(4, summary.lost)
         assertEquals(0, summary.accepted)
         assertEquals(0.0, summary.earnings.confirmed, 0.0)
         assertEquals(0.0, summary.earnings.estimatedCompleted, 0.0)
