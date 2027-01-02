@@ -122,7 +122,7 @@ class RoomMigration16To20Test {
     }
 
     @Test
-    fun fullSchema16MigratedThrough19PassesRoomValidationAndPreservesAcceptanceHistory() {
+    fun fullSchema16MigratedThrough21PassesRoomValidationAndPreservesAcceptanceHistory() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val schema16 = resolveSchemaFile(16)
         val dbFile = File.createTempFile("room-mig-16-20-", ".db", context.cacheDir)
@@ -167,16 +167,16 @@ class RoomMigration16To20Test {
             rawHelper.close()
         }
 
-        // 2. Abrir con Room real: ejecuta la cadena completa hasta la versión 20.
+        // 2. Abrir con Room real: ejecuta la cadena completa hasta la versión 21.
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20)
+            .addMigrations(AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21)
             .allowMainThreadQueries()
             .build()
         try {
             val sdb = roomDb.openHelper.writableDatabase
 
             // Verificar versión final 20
-            assertEquals(20, sdb.version)
+            assertEquals(21, sdb.version)
 
             // 1) Tabla trip_incidents creada y validada por Room
             sdb.query("SELECT name FROM sqlite_master WHERE type='table' AND name='trip_incidents'").use { cursor ->
@@ -231,7 +231,20 @@ class RoomMigration16To20Test {
             }
             assertEquals(setOf("index_source_signal_presence_active", "sqlite_autoindex_source_signal_presence_1"), sourceIndices)
 
-            // Room abrió y validó el esquema v20; identity_hash debe estar presente.
+            // Verifica las nuevas columnas sin alterar cobros históricos.
+            val compensationColumns = mutableSetOf<String>()
+            sdb.query("PRAGMA table_info('trips')").use { cursor ->
+                while (cursor.moveToNext()) compensationColumns += cursor.getString(1)
+            }
+            assertTrue(compensationColumns.contains("platformCompensationReceived"))
+            assertTrue(compensationColumns.contains("platformCompensationStatus"))
+            sdb.query("SELECT platformCompensationReceived, platformCompensationStatus FROM trips WHERE id = 1").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(0.0, cursor.getDouble(0), 0.0)
+                assertEquals("NONE", cursor.getString(1))
+            }
+
+            // Room abrió y validó el esquema v21; identity_hash debe estar presente.
             sdb.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertTrue(cursor.getString(0).isNotBlank())
