@@ -1919,6 +1919,13 @@ object TripOfferOcrParser {
         if (s.length < 4 || s.length > 100) return false
         val lower = s.lowercase(Locale.ROOT)
 
+        // Metric/cue rows must never be mistaken for pickup or dropoff addresses.
+        // Uber places "Viaje: 12 min (5.8 km)" directly between the pickup cue
+        // and the actual origin address in some accessibility/OCR layouts.
+        if (isSummaryMetricLine(s) || isExplicitPickupCue(s) || isExplicitDropoffCue(s)) {
+            return false
+        }
+
         // Negative check: System/UI action prompts
         if (lower.contains("aceptar") || lower.contains("rechazar") || lower.contains("toca para") ||
             lower.contains("desliza") || lower.contains("ignorar") || lower.contains("cancelar") ||
