@@ -1067,4 +1067,50 @@ class TripOfferOcrParserTest {
         assertNotNull("Debe reconocer Cabify Plus", parsedCabifyPlus)
         assertEquals(PlatformType.CABIFY, parsedCabifyPlus!!.platform)
     }
+
+    @Test
+    fun testUberOfferWithoutDestinationOrVisibleAcceptActionIsAdmitted() {
+        val rawText = """
+            UberX
+            ARS 5.200
+            A 3 min (1.2 km) de distancia
+            Viaje: 12 min (5.8 km)
+            Av. Presidente Perón 1200, San Miguel
+        """.trimIndent()
+
+        assertTrue(
+            "A corroborated Uber request card must pass even without destination or visible Accept text",
+            AppFilterGuard.hasAuthenticDriverOfferBrand(rawText, "com.ubercab.driver")
+        )
+        val parsed = TripOfferOcrParser.parse(rawText, "com.ubercab.driver")
+        assertNotNull("Destination must not be required to admit the offer", parsed)
+        assertEquals(PlatformType.UBER, parsed!!.platform)
+        assertEquals(5200.0, parsed.grossFare, 0.1)
+        assertEquals(7.0, parsed.distanceKm, 0.1)
+        assertTrue(parsed.origin.contains("Perón"))
+    }
+
+    @Test
+    fun testUberDemandMapAmountsAndMetricsWithoutRequestCardAreRejected() {
+        val mapText = """
+            Uber Driver
+            Alta demanda
+            +ARS 3.780
+            +ARS 1.510
+            Champagnat
+            Pilar Sur
+            2.4 km
+            8 min
+        """.trimIndent()
+
+        assertTrue(
+            "Demand map pins must not be classified as a request card",
+            !AppFilterGuard.hasAuthenticDriverOfferBrand(mapText, "com.ubercab.driver")
+        )
+        org.junit.Assert.assertNull(
+            "Demand map amounts and background metrics must never become a trip",
+            TripOfferOcrParser.parse(mapText, "com.ubercab.driver")
+        )
+    }
+
 }
