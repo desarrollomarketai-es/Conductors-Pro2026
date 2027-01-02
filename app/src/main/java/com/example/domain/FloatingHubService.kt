@@ -417,7 +417,11 @@ object UnifiedFloatingHubController {
         val ctx = context.applicationContext
         attachContext(ctx)
         mainHandler.post {
-            val activeKeys = records.mapNotNull { rec ->
+            // El collector puede haber encolado varias emisiones antes de que el
+            // main thread procese la primera. Leer el StateFlow actual evita aplicar
+            // snapshots antiguos que resuciten ofertas ya aceptadas/rechazadas.
+            val latestRecords = HubEngine.getInstance(ctx).pendingOfferRecords.value
+            val activeKeys = latestRecords.mapNotNull { rec ->
                 rec.hubOfferId.ifBlank { rec.offerId }.takeIf { it.isNotBlank() }
             }.toSet()
             var changed = false
@@ -426,7 +430,7 @@ object UnifiedFloatingHubController {
                 val entry = pendingOffersQueue[i]
                 if (entry.isTestPreview) continue
                 val ref = entry.trip.hubOfferId.ifBlank { entry.trip.offerId }
-                val updated = records.firstOrNull {
+                val updated = latestRecords.firstOrNull {
                     (ref.isNotBlank() && (it.hubOfferId == ref || it.offerId == ref)) ||
                         (entry.trip.id > 0L && it.id == entry.trip.id)
                 }
@@ -441,7 +445,7 @@ object UnifiedFloatingHubController {
             val retrySeconds = runCatching {
                 PreferencesManager.getInstance(ctx).getConfig().autoDismissSeconds
             }.getOrDefault(15).coerceIn(5, 60)
-            records.forEach { record ->
+            latestRecords.forEach { record ->
                 // HubEngine publishes a provisional id=0 record while Room persistence
                 // is pending. Never present it: only durable rows may reach the HUD.
                 if (record.id <= 0L) return@forEach
@@ -781,10 +785,6 @@ object UnifiedFloatingHubController {
                 // tarjeta ni limpiar el detector si la oferta ya no admite aceptación.
                 val reserved = acceptOfferViaEngine(ctx, acceptedOffer)
                 if (reserved) {
-                    // Evita que una emisión Room/Flow anterior a la aceptación,
-                    // ya encolada en mainHandler, vuelva a presentar esta instancia.
-                    // La aceptación reservada es una decisión terminal para la oferta.
-                    markSuppressed(acceptedOffer)
                     removeMatchingQueuedOffers(acceptedOffer)
                     if (pendingOffersQueue.isEmpty()) stopOfferTimer()
                     LiveOfferAssistant.clearOfferStateOnly(resetCooldown = false)
