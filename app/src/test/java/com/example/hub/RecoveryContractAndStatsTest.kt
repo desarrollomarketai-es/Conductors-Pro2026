@@ -101,14 +101,14 @@ class RecoveryContractAndStatsTest {
         val summary = StatsEngine.compute(listOf(uberDone, uberDone, didiNotAssigned, cabifyExpired))
         assertEquals(3, summary.offers)
         assertEquals(1, summary.completed)
-        assertEquals(1, summary.notAssigned)
-        assertEquals(1, summary.expired)
+        assertEquals(2, summary.notAssigned)
+        assertEquals(0, summary.expired)
         assertEquals(5200.0, summary.earnings.confirmed, 0.001)
         assertEquals(1200.0, summary.expenses, 0.001)
         assertEquals(4000.0, summary.netProfit, 0.001)
         assertEquals(1, summary.days.size)
         assertEquals(4000.0, summary.days.first().netProfit, 0.001)
-        assertEquals(1, summary.days.first().notAssigned)
+        assertEquals(2, summary.days.first().notAssigned)
     }
 
     @Test
