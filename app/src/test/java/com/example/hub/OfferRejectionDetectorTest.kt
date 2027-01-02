@@ -361,8 +361,8 @@ class OfferRejectionDetectorTest {
         assertEquals(42L, rejected.id)
         assertEquals("offer-1", rejected.offerId)
         assertEquals("offer-1", rejected.hubOfferId)
-        assertEquals("RECHAZADA", rejected.offerState)
-        assertEquals("RECHAZADA", rejected.state)
+        assertEquals("NO_ASIGNADA", rejected.offerState)
+        assertEquals("NO_ASIGNADA", rejected.state)
         assertFalse(rejected.wasAccepted)
         // El bruto ofrecido se conserva; es la clave de la fila en processed_offers.
         assertEquals(4500.0, rejected.grossFare, 0.0)
