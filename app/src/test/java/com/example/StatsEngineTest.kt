@@ -20,6 +20,7 @@ class StatsEngineTest {
         state: String = "FINALIZADA",
         grossFare: Double = 1_000.0,
         actualCollectedFare: Double? = null,
+        platformCompensationReceived: Double = 0.0,
         distanceKm: Double = 10.0,
         durationMinutes: Double = 30.0,
         isManual: Boolean = false,
@@ -33,6 +34,7 @@ class StatsEngineTest {
         state = state,
         grossFare = grossFare,
         actualCollectedFare = actualCollectedFare,
+        platformCompensationReceived = platformCompensationReceived,
         distanceKm = distanceKm,
         durationMinutes = durationMinutes,
         isManual = isManual,
@@ -60,6 +62,28 @@ class StatsEngineTest {
         assertEquals(0.0, summary.earnings.estimatedCompleted, 0.0)
         assertEquals(0.0, summary.earnings.estimatedPending, 0.0)
         assertEquals(0.0, summary.earnings.realized, 0.0)
+    }
+
+    @Test
+    fun discountedPassengerPaymentCountsOnlyCreditedCompensationAsRealizedIncome() {
+        val pending = StatsEngine.compute(
+            listOf(trip(1, grossFare = 3_000.0, actualCollectedFare = 1_000.0))
+        )
+        assertEquals(1_000.0, pending.earnings.realized, 0.0)
+        assertEquals(2_000.0, pending.platformCompensationExpected, 0.0)
+        assertEquals(0.0, pending.platformCompensationReceived, 0.0)
+        assertEquals(2_000.0, pending.platformCompensationPending, 0.0)
+
+        val partial = StatsEngine.compute(
+            listOf(trip(
+                2,
+                grossFare = 3_000.0,
+                actualCollectedFare = 1_000.0,
+                platformCompensationReceived = 1_000.0
+            ))
+        )
+        assertEquals(2_000.0, partial.earnings.realized, 0.0)
+        assertEquals(1_000.0, partial.platformCompensationPending, 0.0)
     }
 
     @Test
