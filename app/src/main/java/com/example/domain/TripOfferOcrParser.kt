@@ -666,7 +666,7 @@ object TripOfferOcrParser {
             "uber planet", "uber priority", "uber promo", "uber taxi", "uber green"
         ).any { lower.contains(it) }
         val hasUberFareAmount = Regex(
-            """(?i)(?:ARS|USD|BRL|R\\$|\\$)\\s*[0-9][0-9.,]*|[0-9][0-9.,]*\\s*(?:ARS|USD|BRL)"""
+            """(?i)(?:ARS|USD|BRL|R\$|\$)\s*[0-9][0-9.,]*|[0-9][0-9.,]*\s*(?:ARS|USD|BRL)"""
         ).containsMatchIn(text)
         val hasCorroboratedUberProductCard =
             isUberPackage && hasUberProductCardMarker && hasUberFareAmount &&
