@@ -31,7 +31,7 @@ import java.util.Locale
 import java.util.Random
 
 /**
- * Prueba integral determinista de 400 operaciones intercaladas entre Uber, DiDi y Cabify.
+ * Prueba integral determinista de 500 operaciones intercaladas entre Uber, DiDi y Cabify.
  *
  * Verifica:
  * - Demanda baja (1–100), media (101–250) y alta (251–500).
@@ -99,13 +99,13 @@ class MasterStressSimulationTest {
     }
 
     @Test
-    fun testMasterStressSimulation400TraceableOperations() = runBlocking {
+    fun testMasterStressSimulation500TraceableOperations() = runBlocking {
         val rng = Random(20261221L)
         val platforms = listOf(HubPlatform.UBER, HubPlatform.DIDI, HubPlatform.CABIFY)
         val methods = listOf(CaptureMethod.ACCESSIBILITY, CaptureMethod.OCR, CaptureMethod.NOTIFICATION)
         val traces = mutableListOf<OpTrace>()
-        val notAssignedIndices = setOf(260, 300, 340, 380)
-        val cancelIndices = setOf(120, 220, 320, 400)
+        val notAssignedIndices = setOf(260, 300, 340, 380, 420, 460)
+        val cancelIndices = setOf(120, 220, 320, 400, 480)
         var duplicateSuppressedCount = 0
         var updatedOfferCount = 0
         var restartRecoveryVerified = false
@@ -114,11 +114,11 @@ class MasterStressSimulationTest {
         val baseTime = System.currentTimeMillis() - 30_000L
         var expectedConfirmedRevenue = 0.0
 
-        for (i in 1..400) {
+        for (i in 1..500) {
             val platform = platforms[(i - 1) % platforms.size]
             val stage = when {
-                i <= 80 -> "BAJA"
-                i <= 200 -> "MEDIA"
+                i <= 100 -> "BAJA"
+                i <= 250 -> "MEDIA"
                 else -> "ALTA"
             }
             val method = methods[i % methods.size]
@@ -141,11 +141,17 @@ class MasterStressSimulationTest {
                 grossFare = fare,
                 distanceKm = distKm,
                 durationMinutes = mins,
-                origin = "Origen Calle $i",
-                destination = "Destino Barrio $i",
+                origin = if (i % 4 == 0) "San Miguel" else "Av. Presidente Perón $i, San Miguel, Buenos Aires",
+                destination = when (i % 3) {
+                    0 -> null
+                    1 -> "Palermo"
+                    else -> "Av. Santa Fe $i, CABA, Buenos Aires"
+                },
+
                 captureMethod = method,
                 externalOfferId = extId,
-                rawText = "${platform.displayName} $fare $distKm km ${mins.toInt()} min",
+                rawText = "${platform.displayName} $fare $distKm km ${mins.toInt()} min | escenario-direcciones=${i % 12}",
+
                 sourceSignalId = "sim-source:${platform.name}:$extId",
                 sourceSnapshotId = "sim-snapshot:${platform.name}:$i",
                 sourceTreeComplete = true
@@ -244,7 +250,7 @@ class MasterStressSimulationTest {
                         chainedIsolationVerified = true
                     }
 
-                    collectedFare = kotlin.math.round((effectiveFare * 1.04) * 100.0) / 100.0
+                    collectedFare = kotlin.math.round((effectiveFare * (if (i % 7 == 0) 0.80 else 1.04)) * 100.0) / 100.0
                     expectedConfirmedRevenue += collectedFare
                     hubEngine.finalizeTripFromHub(
                         trip = rowAfterAccept,
@@ -325,8 +331,8 @@ class MasterStressSimulationTest {
         val allRows = repo.getAllTripsList().filterNot {
             it.origin == "Chained Origin" && it.destination == "Chained Dest"
         }
-        assertEquals("Exactamente 400 operaciones deben estar persistidas en Room", 400, allRows.size)
-        assertEquals("Deben existir exactamente 400 trazas", 400, traces.size)
+        assertEquals("Exactamente 500 operaciones deben estar persistidas en Room", 500, allRows.size)
+        assertEquals("Deben existir exactamente 500 trazas", 500, traces.size)
         assertEquals(
             "Los tres agentes operativos deben participar en la simulación",
             setOf(HubPlatform.UBER, HubPlatform.DIDI, HubPlatform.CABIFY),
@@ -334,10 +340,10 @@ class MasterStressSimulationTest {
         )
         assertEquals(
             "La carga debe repartirse entre los tres agentes sin excluir ninguno",
-            listOf(133, 133, 134),
+            listOf(166, 167, 167),
             traces.groupingBy { it.platform }.eachCount().values.sorted()
         )
-        assertEquals(20, duplicateSuppressedCount)
+        assertEquals(25, duplicateSuppressedCount)
         assertTrue("Debe haberse validado OfferUpdated", updatedOfferCount > 0)
         assertTrue("Debe haberse validado recuperación tras reinicio", restartRecoveryVerified)
         assertTrue("Debe haberse validado aislamiento de viajes encadenados", chainedIsolationVerified)
@@ -352,7 +358,7 @@ class MasterStressSimulationTest {
         assertEquals(expectedByState[OfferState.FINALIZADO] ?: 0, completedRows.size)
         assertEquals(expectedByState[OfferState.CANCELADA] ?: 0, cancelledRows.size)
         assertEquals(expectedByState[OfferState.NO_ASIGNADA] ?: 0, notAssignedRows.size)
-        assertEquals(400, completedRows.size + cancelledRows.size + notAssignedRows.size)
+        assertEquals(500, completedRows.size + cancelledRows.size + notAssignedRows.size)
         assertEquals(expectedByState, actualByState)
 
         // Validar que NO_ASIGNADA conserva grossFare > 0 en Room pero aporta 0.0 en StatsEngine
@@ -367,14 +373,14 @@ class MasterStressSimulationTest {
 
         // Validar totales globales y por plataforma en StatsEngine (incluyendo protección anti-duplicados)
         val fullStats = StatsEngine.compute(allRows)
-        assertEquals(400, fullStats.offers)
+        assertEquals(500, fullStats.offers)
         assertEquals(completedRows.size, fullStats.completed)
         assertEquals(0, fullStats.rejected)
         assertEquals(0, fullStats.expired)
         assertEquals(cancelledRows.size, fullStats.cancelled)
         assertEquals(notAssignedRows.size, fullStats.notAssigned)
         assertEquals(expectedConfirmedRevenue, fullStats.earnings.confirmed, 0.05)
-        assertEquals(400, fullStats.platforms.sumOf { it.offers })
+        assertEquals(500, fullStats.platforms.sumOf { it.offers })
         assertEquals(fullStats.earnings.confirmed, fullStats.platforms.sumOf { it.earnings.confirmed }, 0.05)
 
         // Si se pasa la lista duplicada a StatsEngine, los totales NO deben duplicarse
@@ -383,7 +389,7 @@ class MasterStressSimulationTest {
         assertEquals(fullStats.completed, dedupStats.completed)
         assertEquals(fullStats.earnings.confirmed, dedupStats.earnings.confirmed, 0.001)
 
-        println("=== TRAZABILIDAD Y RESULTADOS REALES — 400 OPERACIONES ===")
+        println("=== TRAZABILIDAD Y RESULTADOS REALES — 500 OPERACIONES ===")
         println("Operaciones persistidas: ${allRows.size}")
         println("Finalizados: ${completedRows.size}")
         println("Cancelados: ${cancelledRows.size}")
@@ -397,6 +403,17 @@ class MasterStressSimulationTest {
             val counts = ops.groupingBy { it.expectedState }.eachCount()
             println("  Demanda $stage (${ops.size} ops): $counts")
         }
+        val discountedRows = completedRows.filter { (it.fareDifference ?: 0.0) < 0.0 }
+        assertTrue("Debe haber viajes con pago inferior al bruto", discountedRows.isNotEmpty())
+        assertTrue("La compensación no se acredita automáticamente", discountedRows.all {
+            it.platformCompensationStatus == "PENDING" && it.platformCompensationReceived == 0.0
+        })
+        val incompleteOrigins = allRows.count { it.origin == "San Miguel" }
+        val incompleteDestinations = allRows.count { it.destination == null || it.destination == "Palermo" }
+        assertTrue("Debe cubrir orígenes resumidos", incompleteOrigins > 0)
+        assertTrue("Debe cubrir destinos ocultos o solo barrio", incompleteDestinations > 0)
+        println("Viajes con compensación pendiente: ${discountedRows.size}")
+        println("Orígenes resumidos: $incompleteOrigins | destinos incompletos: $incompleteDestinations")
         println("Trazas individuales NO_ASIGNADA:")
         traces.filter { it.expectedState == OfferState.NO_ASIGNADA }.forEach { t ->
             val row = allRows.first { it.hubOfferId == t.offerId }
