@@ -37,7 +37,7 @@ class TripOfferParser500ScenarioTest {
                 "com.ubercab.driver",
                 """
                     UberX
-                    ARS $fare
+                    ARS $formattedFare
                     A 3 min (1.2 km) de distancia
                     $origin
                     Viaje: 12 min (5.8 km)
@@ -51,7 +51,7 @@ class TripOfferParser500ScenarioTest {
                 "com.didiglobal.driver",
                 """
                     Solicitud de viaje
-                    $ $fare
+                    $ $formattedFare
                     DiDi Express
                     6,2 km • 15 min
                     $origin
@@ -65,7 +65,7 @@ class TripOfferParser500ScenarioTest {
                 "com.cabify.driver",
                 """
                     Petición de viaje
-                    $ $fare,00
+                    $ $formattedFare,00
                     Cabify Lite
                     3,5 km • 12 min
                     $origin
