@@ -189,8 +189,18 @@ internal object TripIntegrity {
      */
     fun collectedFare(trip: TripRecord, actualCollectedFare: Double, now: Long): TripRecord =
         trip.copy(
-            actualCollectedFare = actualCollectedFare,
-            fareDifference = actualCollectedFare - trip.grossFare,
+            actualCollectedFare = actualCollectedFare.coerceAtLeast(0.0),
+            fareDifference = actualCollectedFare.coerceAtLeast(0.0) - trip.grossFare,
+            platformCompensationReceived = if (actualCollectedFare < trip.grossFare) {
+                trip.platformCompensationReceived.coerceAtLeast(0.0)
+                    .coerceAtMost(trip.grossFare - actualCollectedFare)
+            } else 0.0,
+            platformCompensationStatus = when {
+                actualCollectedFare >= trip.grossFare -> "NONE"
+                trip.platformCompensationReceived >= trip.grossFare - actualCollectedFare -> "PAID"
+                trip.platformCompensationReceived > 0.0 -> "PARTIAL"
+                else -> "PENDING"
+            },
             updatedAt = now
         )
 
