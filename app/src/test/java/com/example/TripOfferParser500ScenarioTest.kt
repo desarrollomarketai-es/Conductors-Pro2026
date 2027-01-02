@@ -25,6 +25,13 @@ class TripOfferParser500ScenarioTest {
         val fare = 3_000 + (index * 37 % 7_000)
         // Formato argentino realista: separador de miles con punto.
         val formattedFare = "%,d".format(java.util.Locale.US, fare).replace(",", ".")
+        // Las apps alternan símbolo $, código ARS antes/después y decimales OCR.
+        val fareText = when (index % 4) {
+            0 -> "ARS $formattedFare"
+            1 -> "$formattedFare ARS"
+            2 -> "$ $formattedFare"
+            else -> "ARS $formattedFare,00"
+        }
         val origin = if (index % 4 == 0) "San Miguel" else "Av. Presidente Perón $index, San Miguel, Buenos Aires"
         val destination = when (index % 3) {
             0 -> null
@@ -37,7 +44,7 @@ class TripOfferParser500ScenarioTest {
                 "com.ubercab.driver",
                 """
                     UberX
-                    ARS $formattedFare
+                    $fareText
                     A 3 min (1.2 km) de distancia
                     $origin
                     Viaje: 12 min (5.8 km)
@@ -51,7 +58,7 @@ class TripOfferParser500ScenarioTest {
                 "com.didiglobal.driver",
                 """
                     Solicitud de viaje
-                    $ $formattedFare
+                    $fareText
                     DiDi Express
                     6,2 km • 15 min
                     $origin
@@ -65,7 +72,7 @@ class TripOfferParser500ScenarioTest {
                 "com.cabify.driver",
                 """
                     Petición de viaje
-                    $ $formattedFare,00
+                    $fareText
                     Cabify Lite
                     3,5 km • 12 min
                     $origin
